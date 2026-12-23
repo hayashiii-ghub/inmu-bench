@@ -1,0 +1,3 @@
+// ひざ掛け(robe)の列が画面のどちら側に来るか
+import { person, proj } from './hallbox.mjs'; for (const who of [2, 4]) { const P = person(who), n = 933; P.at(n); const g = P.body.g; for (const r of [7, 9, 11]) console.log('人', who + 1, '輪', r, [0, 6, 12, 18, 24, 30, 36, 42].map(c => c + ':' + proj(n, g.get('robe', r, c)).map(Math.round).join()).join('  ')); }
+for (const who of [2, 4]) { const P = person(who); P.at(933); const g = P.body.g; console.log('z', who + 1, [7, 11, 13].map(r => r + ':' + [0, 12, 24, 36].map(c => g.get('robe', r, c)[2].toFixed(2)).join('/')).join('  '), 'P', P.pose(933).P, 'K', P.pose(933).K); }

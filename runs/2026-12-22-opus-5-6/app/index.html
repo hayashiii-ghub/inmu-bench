@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>屋上ダンス</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  :root { --suit: #133b94; --deep: #0a2055; --pipe: #fff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #a9b2b9; color: #fff; font: 600 14px/1.5 "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif; }
+  #stage { position: fixed; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
+  .free #stage { cursor: grab; }
+  .free #stage:active { cursor: grabbing; }
+
+  #ui { position: fixed; inset: auto 0 0; padding: 0 max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); pointer-events: none; transition: opacity .3s; }
+  .idle #ui { opacity: 0; }
+  .idle #stage { cursor: none; }
+  .wait #ui, .bare #ui { display: none; }
+
+  .telop { margin: 0; font: 600 clamp(24px, 3.4vw, 46px)/1.3 "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; letter-spacing: .04em; -webkit-text-stroke: 5px rgba(8, 18, 46, .62); paint-order: stroke fill; }
+  #hint { margin: 2px 0 0; text-shadow: 0 0 4px var(--deep), 0 0 10px var(--deep); }
+
+  /* 青い上着の前立て。縁の少し内側を白い縁取りが走る */
+  #bar { display: flex; align-items: center; gap: 0 16px; margin-top: 12px; padding: 10px 18px 10px 14px; background: var(--suit); border-radius: 3px; box-shadow: inset 0 0 0 4px var(--suit), inset 0 0 0 5.5px var(--pipe), 0 2px 14px rgba(8, 18, 46, .35); pointer-events: auto; }
+  .idle #bar { pointer-events: none; }
+  button { min-width: 44px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 3px; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+  button:hover { background: rgba(255, 255, 255, .14); }
+  :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #stage:focus-visible { outline-offset: -4px; }
+  #play { flex: none; width: 44px; padding: 0; border-radius: 50%; background: #fff; color: var(--suit); }
+  #play:hover { background: #dfe7f8; }
+  #play svg { display: block; margin: auto; }
+  #play path + path, .paused #play path { display: none; }
+  .paused #play path + path { display: block; }
+
+  #score { position: relative; flex: 1; min-width: 0; height: 44px; }
+  #track { position: absolute; inset: 20px 11px; background: linear-gradient(90deg, #fff var(--p, 0%), rgba(255, 255, 255, .38) 0); }
+  #seek { -webkit-appearance: none; appearance: none; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; cursor: pointer; }
+  /* つまみは上着のボタン */
+  #seek::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 1px 4px var(--deep); background: radial-gradient(circle at 8px 8px, var(--deep) 1.5px, transparent 2px), radial-gradient(circle at 14px 8px, var(--deep) 1.5px, transparent 2px), radial-gradient(circle at 8px 14px, var(--deep) 1.5px, transparent 2px), radial-gradient(circle at 14px 14px, var(--deep) 1.5px, #fff 2px); }
+  #seek::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; box-shadow: 0 1px 4px var(--deep); background: #fff; }
+
+  #wait { position: fixed; inset: 0; display: none; place-content: center; padding: 24px; text-align: center; }
+  .wait #wait { display: grid; }
+  #wait p { margin: 6px 0 0; text-shadow: 0 0 6px var(--deep); }
+
+  @media (max-width: 640px) {
+    #bar { flex-wrap: wrap; padding: 8px 14px 10px; }
+    #score { order: -1; flex: 1 0 100%; }
+    #sound { margin-left: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { #ui { transition: none; } }
+</style>
+</head>
+<body class="wait">
+<canvas id="stage" tabindex="0" role="img" aria-label="屋上で踊る5人と、食堂で食卓を囲む人たちの3D映像"></canvas>
+<div id="wait"><h1 class="telop">屋上ダンス</h1><p id="note" role="status">舞台を準備しています（数秒かかります）</p></div>
+<div id="ui">
+  <p id="move" class="telop"></p>
+  <p id="hint" hidden>ドラッグで向き、ホイールか2本指で距離を変えられます</p>
+  <div id="bar">
+    <button id="play" type="button"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M3 2h4v14H3zM11 2h4v14h-4z"/><path d="M4 1.5v15L16 9z"/></svg></button>
+    <div id="score"><div id="track"></div><input id="seek" type="range" min="0" step="any" value="0" aria-label="再生位置"></div>
+    <button id="sound" type="button">音を出す</button>
+    <button id="view" type="button">自由に見る</button>
+  </div>
+</div>
+<noscript>再生には JavaScript が必要です。</noscript>
+<script defer src="three.min.js"></script>
+<script defer src="take.js"></script>
+<script defer src="dance.js"></script>
+<script defer src="face.js"></script>
+<script defer src="body.js"></script>
+<script defer src="hall.js"></script>
+<script defer src="stage.js"></script>
+<script defer src="sound.js"></script>
+<script>
+const $ = id => document.getElementById(id), on = document.body.classList, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const fail = text => { on.add('wait'); $('note').textContent = text; };
+addEventListener('DOMContentLoaded', () => requestAnimationFrame(() => setTimeout(boot, 50)));   // 「準備しています」を先に見せてから、画面が数秒止まる準備に入る
+
+function boot() {
+  const canvas = $('stage'), seek = $('seek'); let stage;
+  try { stage = window.stage = makeStage(canvas); } catch (e) { console.error(e); return fail(e instanceof ReferenceError ? '部品のファイルを読み込めません。rooftop-dance フォルダの中にある index.html を、パソコンのブラウザで開いてください。' : 'この環境では3D表示（WebGL2）が使えないため、再生できません。別のブラウザで開いてください。'); }
+  const END = HALL.TO, SEC = 60 / DANCE.BPM, frame = n => ((n - 1) / 30 - DANCE.VIDEO_START) / SEC;
+  const MOVES = [...DANCE.SCORE.map(([b, name]) => [b, DANCE.SOLOS.find(s => Math.abs(s.from - b) < .3)?.name || name]), [HALL.FROM, '食堂で食卓を囲む'], [frame(968), '皿が飛んでくる'], [frame(987), '顔に命中']];
+  // 自由に見るときの、見る中心・距離・動かせる範囲。食堂は手前の壁がないので、正面のあたりだけ
+  const ROOF = { at: [0, .95, -1.2], d: 6.2, yaw: 180, pitch: [2, 50], zoom: [.4, 1.45] }, ROOM = { at: [0, .95, -.9], d: 4.6, yaw: 22, pitch: [2, 22], zoom: [.55, 1.05] };
+  let b = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches, held = false, free = false, yaw = 0, pitch = 8, zoom = 1, dirty = true, shown = -1;
+  let from = 0, at = 0, ctx, tune, source, loud = false, dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.1e6 / (innerWidth * innerHeight))), last = 0, slow = 0, nap;
+
+  // 音が鳴っているあいだは、音の時計に映像を合わせる
+  const clock = () => source ? ctx.currentTime - (ctx.outputLatency || 0) : performance.now() / 1000;
+  const run = () => {
+    source?.stop(); source = null;
+    if (loud && tune && playing && !held && !document.hidden) { source = ctx.createBufferSource(); source.buffer = tune; source.loop = true; source.connect(ctx.destination); source.start(0, b * SEC); }
+    from = b; at = source ? ctx.currentTime : clock();
+  };
+  const play = go => { playing = go; on.toggle('paused', !go); $('play').setAttribute('aria-label', go ? '一時停止' : '再生'); run(); wake(); };
+  const look = go => { free = go; on.toggle('free', go); $('view').textContent = go ? '動画と同じ視点' : '自由に見る'; dirty = true; };
+  const wake = () => { on.remove('idle'); clearTimeout(nap); nap = setTimeout(() => { if (playing && !held && !document.querySelector('#bar :focus-visible')) on.add('idle'); }, 2600); };
+
+  const orbit = R => {
+    const y = clamp(((yaw + 180) % 360 + 360) % 360 - 180, -R.yaw, R.yaw), p = clamp(pitch, ...R.pitch), d = R.d * clamp(zoom, ...R.zoom), k = Math.PI / 180, r = Math.cos(p * k) * d;
+    return [R.at[0] + Math.sin(y * k) * r, R.at[1] + Math.sin(p * k) * d, R.at[2] + Math.cos(y * k) * r, y, -p, 32];
+  };
+  const paint = () => {
+    stage.draw(b, free ? orbit(b >= HALL.FROM ? ROOM : ROOF) : DANCE.camera(b), free);
+    seek.value = b; $('track').style.setProperty('--p', b / END * 100 + '%');
+    const i = MOVES.findLastIndex(m => m[0] <= b); if (i !== shown) { shown = i; $('move').textContent = MOVES[i][1]; seek.setAttribute('aria-valuetext', MOVES[i][1]); }
+  };
+  const tick = now => {
+    requestAnimationFrame(tick);
+    if (playing && !held) { b = (from + Math.max(0, clock() - at) / SEC) % END; dirty = true; }
+    if (dirty) { dirty = false; paint(); }
+    // 毎秒45コマを下回り続ける端末では、解像度を一段ずつ下げる
+    const ms = now - last; last = now; if (playing && ms < 250) { slow = slow * .97 + (ms > 22 ? .03 : 0); if (slow > .6 && dpr > .7) { dpr *= .8; stage.fit(dpr); slow = 0; } }
+  };
+
+  $('play').onclick = () => play(!playing);
+  $('view').onclick = () => { look(!free); $('hint').hidden = !free; };
+  $('sound').onclick = async () => {
+    loud = !loud; $('sound').textContent = loud ? '音を消す' : '音を出す';
+    if (loud && !tune) { ctx = new AudioContext(); $('sound').disabled = true; $('sound').textContent = '音を準備中'; tune = await makeSound(); $('sound').disabled = false; $('sound').textContent = '音を消す'; }
+    run();
+  };
+  seek.max = END; seek.oninput = () => { b = Math.min(+seek.value, END - .01); if (!held) { held = true; run(); } dirty = true; wake(); }; seek.onchange = () => { held = false; run(); };
+  const cuts = MOVES.slice(1).map(([s]) => `#000 calc(${s / END * 100}% - 1.5px), transparent 0 calc(${s / END * 100}% + 1.5px), #000 0`).join(); $('track').style.webkitMaskImage = $('track').style.maskImage = `linear-gradient(90deg, #000 0, ${cuts})`;
+
+  const touch = new Map(); let moved = 0, asleep = false;
+  canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); touch.set(e.pointerId, [e.clientX, e.clientY]); if (touch.size === 1) { moved = 0; asleep = on.contains('idle'); } wake(); };
+  canvas.onpointermove = e => {
+    const p = touch.get(e.pointerId); if (!p) return; const q = [e.clientX, e.clientY], dx = q[0] - p[0], dy = q[1] - p[1]; moved += Math.abs(dx) + Math.abs(dy); if (moved <= 6) return;
+    if (touch.size === 2) { const o = [...touch].find(([id]) => id !== e.pointerId)[1], gap = v => Math.hypot(v[0] - o[0], v[1] - o[1]) + 1; zoom = clamp(zoom * gap(p) / gap(q), .4, 1.45); }
+    else { yaw -= dx * .3; pitch = clamp(pitch + dy * .2, 2, 50); }
+    touch.set(e.pointerId, q); look(true); $('hint').hidden = true;
+  };
+  canvas.onpointerup = canvas.onpointercancel = e => { touch.delete(e.pointerId); if (e.type === 'pointerup' && moved <= 6 && !asleep) play(!playing); };
+  canvas.addEventListener('wheel', e => { e.preventDefault(); if (free) { zoom = clamp(zoom * Math.exp(e.deltaY * .001), .4, 1.45); dirty = true; } }, { passive: false });
+  canvas.addEventListener('webglcontextlost', () => fail('表示が止まりました。ページを読み込み直してください。'));
+  addEventListener('keydown', e => {
+    wake(); if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); play(!playing); }
+    const d = { ArrowLeft: [6, 0], ArrowRight: [-6, 0], ArrowUp: [0, 4], ArrowDown: [0, -4] }[e.key]; if (d && free && e.target === canvas) { yaw += d[0]; pitch = clamp(pitch + d[1], 2, 50); dirty = true; }
+  });
+  addEventListener('pointermove', wake); addEventListener('resize', () => { stage.fit(dpr); dirty = true; }); document.addEventListener('visibilitychange', run);
+  /** 確認用: 操作の帯を消し、指定した拍の1コマで止める */
+  window.show = (t, view, linked) => { on.add('bare'); playing = dirty = false; b = t; stage.draw(t, view || DANCE.camera(t), linked); };
+
+  // 食堂・横顔・5人の場面を一度ずつ描いておき、再生中に切り替わりで止まらないようにする
+  stage.fit(dpr); for (const t of [HALL.FROM, 28, 5, 0]) stage.draw(t, DANCE.camera(t)); on.remove('wait'); play(playing); requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>

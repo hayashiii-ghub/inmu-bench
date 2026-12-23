@@ -1,0 +1,2 @@
+import fs from 'node:fs'; import { ctx, FACE, THREE, BODY, Dancer } from './side.mjs'; const d = new Dancer(new THREE.Group(), 2, FACE.KEYS[0]), pc = new BODY.Piece(d.g, 'jacket'), at = p => pc.find([p[0] * d.me.w / 1.06, p[1]]);
+const lap = [[.080, -.235], [.100, -.18], [.119, -.11], [.131, -.044], [.1385, .008], [.1415, .052]].map(at), fall = [[.1238, .0830], [.106, .098], [.0895, .1085]].map(at).concat([[13, 11.45], [16, 11.0], [20, 10.5], [24, 10.2]]); fs.writeFileSync('edge.json', JSON.stringify({ lap, fall })); console.log(JSON.stringify({ lap, fall }));

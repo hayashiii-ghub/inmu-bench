@@ -1,0 +1,23 @@
+// 541コマのシャツの線に、なめらかな奥行きを与えて立体にし、527・513コマで確かめる
+import fs from 'node:fs'; import { DANCE, proj, beat } from './side.mjs'; import { T } from './trace.mjs'; const M = DANCE.math, { qrot, qinv, add, sub, mul, euler, clamp, unit } = M, D = Math.PI / 180;
+const { x: X, FR, C: CC } = JSON.parse(fs.readFileSync('ba.json')); const pose = n => { const i = FR.indexOf(n), p = X.slice(i * 6, i * 6 + 6), q = euler(...p.slice(0, 3)), b = beat(+n); return [CC[i], q, DANCE.camera(b)]; };
+const [C, q, cam] = pose('541'), qi = qinv(q), o = qrot(qi, sub(cam.slice(0, 3), C));
+const ray = (c, u, v) => { const f = 538 / Math.tan(c[5] * D / 2), d = [(u - 957) / f, -(v - 538) / f, -1], p = c[4] * D, y = c[3] * D, a = [d[0], d[1] * Math.cos(p) - d[2] * Math.sin(p), d[1] * Math.sin(p) + d[2] * Math.cos(p)]; return unit([a[0] * Math.cos(y) + a[2] * Math.sin(y), a[1], -a[0] * Math.sin(y) + a[2] * Math.cos(y)]); };
+export const lift = ([u, v], z) => { const d = qrot(qi, ray(cam, u, v)), t = (z / 100 - o[2]) / d[2]; return add(o, mul(d, t)); };
+const S = {
+  neckN: [[[552, 357], -2], [[580, 385], -.4], [[600, 408], .5], [[640, 440], 1.7], [[680, 470], 2.7], [[740, 517], 4.0], [[800, 554], 5.2], [[860, 590], 6.3], [[915, 630], 7.4]],
+  plkN: [[[915, 630], 7.4], [[955, 660], 7.5], [[978, 710], 7.6], [[976, 760], 7.9], [[976, 830], 8.6], [[980, 865], 9.0], [[1000, 893], 9.4], [[1040, 952], 10.0], [[1076, 1045], 10.8]],
+  folF: [[[1096, 586], 5.2], [[1112, 625], 5.6], [[1120, 640], 5.8], [[1105, 670], 6.2], [[1093, 700], 6.6], [[1095, 735], 7.0], [[1120, 768], 7.8]],
+  wingF: [[[1100, 582], 4.8], [[1120, 620], 4.9], [[1142, 665], 5.1], [[1140, 690], 5.4], [[1130, 730], 6.2], [[1122, 762], 7.4]],
+  outF: [[[1122, 768], 7.8], [[1145, 785], 8.4], [[1160, 815], 9.0], [[1171, 875], 9.8], [[1168, 920], 10.4], [[1155, 1000], 11.4], [[1143, 1074], 12.2]],
+  innF: [[[1033, 700], 6.0], [[1040, 790], 7.0], [[1053, 880], 8.2], [[1060, 960], 9.2], [[1060, 1000], 9.7], [[1062, 1060], 10.4]],
+};
+const nearV = (P, v) => { let b = [1e9]; for (let i = 0; i < P.length - 1; i++) { const a = P[i], d = [P[i + 1][0] - a[0], P[i + 1][1] - a[1]], t = clamp(((v[0] - a[0]) * d[0] + (v[1] - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2 || 1), 0, 1), e = [a[0] + d[0] * t - v[0], a[1] + d[1] * t - v[1]], h = Math.hypot(...e); if (h < b[0]) b = [h, e]; } return b[1]; };
+const views = ['527', '513', '548', '551', '506'].map(n => [n, ...pose(n)]);
+const fit = (k, L) => { let z = L.map(l => l[1]); const res = z => { const P = L.map(([p], i) => lift(p, z[i])), r = []; for (const [n, C, q, c] of views) if (T[n][k]) { const Q = P.map(p => proj(c, add(C, qrot(q, p)))); for (const v of T[n][k]) { const e = nearV(Q, v), h = Math.hypot(...e), g = (n === '513' ? .6 : n === '527' ? 1 : .5) * (h > 30 ? Math.sqrt(60 * h - 900) / h : 1); r.push(e[0] * g, e[1] * g); } } z.forEach((v, i) => { r.push((v - L[i][1]) * 3); if (i && i < z.length - 1) r.push((z[i - 1] - 2 * v + z[i + 1]) * 22); }); return r; }, cost = r => r.reduce((s, v) => s + v * v, 0); let lam = .01;
+  for (let it = 0; it < 30; it++) { const r = res(z), J = z.map((_, i) => { const y = [...z]; y[i] += .01; return res(y).map((v, m) => (v - r[m]) / .01); }), n = z.length, A = J.map((a, i) => [...J.map((b, j) => { let s = 0; for (let m = 0; m < a.length; m++) s += a[m] * b[m]; return i === j ? s * (1 + lam) : s; }), -a.reduce((s, v, m) => s + v * r[m], 0)]); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (j !== i) { const f = A[j][i] / A[i][i]; for (let m = i; m <= n; m++) A[j][m] -= f * A[i][m]; } const y = z.map((v, i) => v + clamp(A[i][n] / A[i][i], -1.5, 1.5)); if (cost(res(y)) < cost(r)) { z = y; lam *= .4; } else lam *= 6; }
+  return L.map(([p], i) => lift(p, z[i])); };
+export const curves = Object.fromEntries(Object.entries(S).map(([k, L]) => [k, fit(k, L)]));
+if (process.argv[1].endsWith('shirt.mjs')) { for (const k in curves) console.log(k, JSON.stringify(curves[k].map(p => p.map(v => +(v * 100).toFixed(1)))));
+  const near = (P, v) => { let b = 1e9; for (let i = 0; i < P.length - 1; i++) { const a = P[i], d = [P[i + 1][0] - a[0], P[i + 1][1] - a[1]], t = clamp(((v[0] - a[0]) * d[0] + (v[1] - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2 || 1), 0, 1); b = Math.min(b, Math.hypot(a[0] + d[0] * t - v[0], a[1] + d[1] * t - v[1])); } return b; };
+  for (const n of ['527', '513', '548', '551', '506']) { const [C, q, c] = pose(n); console.log(n, Object.keys(curves).filter(k => T[n][k]).map(k => { const P = curves[k].map(p => proj(c, add(C, qrot(q, p)))); return k + ' ' + T[n][k].map(v => Math.round(near(P, v))).join('/'); }).join('  ')); } }

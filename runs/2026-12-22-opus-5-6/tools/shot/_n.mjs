@@ -1,0 +1,10 @@
+// 髪の外がわの線が、頭と広げた首の面から何mm離れているか: 
+import fs from 'node:fs'; import { DANCE, beat } from './side.mjs'; const J = JSON.parse(fs.readFileSync('facefit.json')), R = JSON.parse(fs.readFileSync('nape.json')), { add, sub, mul, qrot, qinv, unit } = DANCE.math, D = Math.PI / 180, mix = (a, b, t) => a + (b - a) * t;
+const el = (p, c, r) => { const x = p[0] - c[0], y = p[1] - c[1], z = p[2] - c[2], a = Math.hypot(x / r[0], y / r[1], z / r[2]), b = Math.hypot(x / r[0] ** 2, y / r[1] ** 2, z / r[2] ** 2); return a * (a - 1) / Math.max(b, 1e-4); }, melt = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
+const head = p => melt(melt(el(p, [0, .037, -.0165], [.0765, .0755, .0825]), el(p, [0, .041, .0235], [.0665, .052, .0705]), .03), el(p, [0, -.031, .0265], [.0635, .06, .0625]), .035);
+const collar = p => { const t = Math.min(1.4, Math.max(0, (-.030 - p[1]) / .042)); return (Math.hypot(p[0] / mix(.061, .0686, t), (p[2] + mix(.010, .0225, t)) / mix(.0455, .068, t)) - 1) * .055; };
+const skin = p => Math.min(head(p), p[1] < -.012 ? collar(p) : 1);
+const ray = (c, [u, v]) => { const f = 538 / Math.tan(c[5] * D / 2), d = [(u - 957) / f, -(v - 538) / f, -1], p = c[4] * D, y = c[3] * D, a = [d[0], d[1] * Math.cos(p) - d[2] * Math.sin(p), d[1] * Math.sin(p) + d[2] * Math.cos(p)]; return unit([a[0] * Math.cos(y) + a[2] * Math.sin(y), a[1], -a[0] * Math.sin(y) + a[2] * Math.cos(y)]); };
+
+J.pose.forEach((p, i) => { const n = p[0]; if (!R[n]) return; const c = DANCE.camera(beat(+n)), qi = qinv(J.Q[i]), o = mul(sub(qrot(qi, sub(c.slice(0, 3), J.HC[i])), [0, -.021, 0]), 1 / 1.035);
+  for (const k of ['v', 'r']) console.log(n, k === 'v' ? '動画' : '描画', R[n][k].map(([, y, e]) => { const d = qrot(qi, ray(c, [e, y])), t0 = -(o[0] * d[0] + o[1] * d[1] + o[2] * d[2]); for (let t = t0 - .15; t < t0 + .15; t += .0005) { const P = add(o, mul(d, t)); if (skin(P) < 0) return P[1] < -.012 ? (Math.atan2(-P[0], P[2]) / D).toFixed(0) + '°' + (P[1] * 1000).toFixed(0) : ''; } return ''; }).filter(Boolean).join('  ')); });

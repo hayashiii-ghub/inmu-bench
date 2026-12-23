@@ -1,0 +1,3 @@
+// 描画の中での、センターの黒目・口・あご先の画素: APP=… node facepx.mjs コマ…
+import { DANCE, FACE, proj, beat } from './side.mjs'; const M = DANCE.math, A = FACE.FACES[2];
+for (const n of process.argv.slice(2)) { const b = beat(+n), c = DANCE.camera(b), p = DANCE.pose(b, 2, false), at = v => proj(c, M.add(p.HC, M.qrot(p.qH, M.add([0, -.021, 0], M.mul(v, 1.035))))).map(v => +v.toFixed(0)); console.log(n, '目', at([-.0320, .0002, .0870]) + '', at([.0320, .0002, .0870]) + '', '口', at([0, A.mouthY, .096]) + '', 'あご', at([0, A.chinY, .082]) + ''); }

@@ -1,0 +1,1 @@
+import { BODY } from './side.mjs'; const B = BODY.BUST, f = v => v.map(c => (c * 100).toFixed(1)).join(','); console.log('前の端', B.map(r => f(r[48])).join('  ')); console.log('上の端', B[12].slice(24).reverse().map(f).join('  ')); for (const i of [11, 10, 9, 8, 7, 6, 5]) console.log('輪' + i, B[i].slice(24).reverse().slice(0, 16).map(f).join('  '));

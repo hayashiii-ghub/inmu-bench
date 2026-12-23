@@ -1,0 +1,2 @@
+// 横顔のカットで、手前と奥の腕の関節が画面のどこに来るか
+import { DANCE, proj, beat } from './side.mjs'; const M = DANCE.math; for (const n of process.argv.slice(2).map(Number)) { const b = beat(n), c = DANCE.camera(b), p = DANCE.pose(b, 2, false), q = v => proj(c, v).map(Math.round).join(), l = v => M.qrot(M.qinv(p.qC), M.sub(v, p.C)).map(x => (x * 100).toFixed(1)).join(); console.log(n, '手前 S', q(p.S[1]), 'E', q(p.E[1]), 'W', q(p.W[1]), '| 胸の座標 S', l(p.S[1]), 'E', l(p.E[1]), 'W', l(p.W[1]), '| 奥 S', q(p.S[0]), 'E', q(p.E[0]), 'W', q(p.W[0]), '胸', l(p.S[0]), l(p.E[0])); }

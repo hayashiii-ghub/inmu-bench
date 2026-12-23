@@ -1,0 +1,1 @@
+import fs from 'node:fs'; import { FACE } from './side.mjs'; fs.writeFileSync('../frames/face5.json', JSON.stringify(FACE.FACES.slice(0, 6).map(A => { const { hall, solo, side, ...r } = A; return { ...r, ...hall }; })));

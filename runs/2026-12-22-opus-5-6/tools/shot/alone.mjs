@@ -1,0 +1,11 @@
+import { spawn } from 'node:child_process';
+const [url, dir] = process.argv.slice(2);
+const p = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const ws = await new Promise(r => { let s = ''; p.stderr.on('data', d => { s += d; const m = s.match(/ws:\/\/\S+/); if (m) r(m[0]); }); });
+const t = await (await fetch(`http://127.0.0.1:${new URL(ws).port}/json/new?${encodeURIComponent(url)}`, { method: 'PUT' })).json();
+const c = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => c.onopen = r);
+let id = 0; const wait = new Map(); c.onmessage = e => { const m = JSON.parse(e.data); wait.get(m.id)?.(m.result); };
+const ev = x => new Promise(r => { wait.set(++id, r); c.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: x, returnByValue: true } })); });
+await new Promise(r => setTimeout(r, 4000));
+console.log((await ev(`document.getElementById('note').textContent + ' | makeStage: ' + typeof makeStage + ' | webgl2: ' + !!document.createElement('canvas').getContext('webgl2')`)).result.value);
+c.close(); p.kill();

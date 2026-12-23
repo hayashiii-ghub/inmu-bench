@@ -1,0 +1,22 @@
+// 画面の操作を確かめる: node ui.mjs 出力フォルダ 幅x高さ[@dpr] "式;;式;;…"  式は順に実行し、1つごとに撮る。先頭に ! があれば撮らない。=ミリ秒 は待つ
+import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
+const [out, size, steps] = process.argv.slice(2), [wh, dp = 1] = size.split('@'), [W, H] = wh.split('x').map(Number), port = 9300 + process.pid % 20000;
+const dir = fs.mkdtempSync('/private/tmp/claude-501/s/787324840394/scratchpad/shot/prof-');
+const ch = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, `--window-size=${W},${H}`, '--use-angle=metal', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--mute-audio', '--allow-file-access-from-files', 'about:blank'], { stdio: 'ignore' });
+const sleep = ms => new Promise(r => setTimeout(r, ms)); let page; for (let i = 0; i < 60 && !page; i++) { await sleep(150); try { page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(p => p.type === 'page'); } catch {} }
+const ws = new WebSocket(page.webSocketDebuggerUrl), wait = new Map(), logs = []; let id = 0; await new Promise(r => ws.onopen = r);
+ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { wait.get(m.id)(m); wait.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') logs.push('ERR ' + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text)); else if (m.method === 'Runtime.consoleAPICalled') logs.push(m.params.type + ' ' + m.params.args.map(a => a.value ?? a.description).join(' ')); };
+const send = (method, params = {}) => new Promise(r => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+await send('Runtime.enable'); await send('Page.enable'); await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: +dp, mobile: false }); if (process.env.CALM) await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+const js = async x => { const r = await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true, userGesture: true }); if (r.result.exceptionDetails) logs.push('EVAL ' + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text)); return r.result.result?.value; };
+globalThis.mouse = (type, x, y, o = {}) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...o });
+fs.mkdirSync(out, { recursive: true }); let n = 0; const shot = async () => { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 92 }); fs.writeFileSync(path.join(out, String(n++).padStart(3, '0') + '.jpg'), Buffer.from(r.result.data, 'base64')); };
+const t0 = Date.now(); await send('Page.navigate', { url: process.env.URL_ || 'file:///Users/hayashi/work/sandbox/2026-12-22/rooftop-dance/index.html' }); if (process.env.EARLY) { await sleep(+process.env.EARLY); }
+for (let i = 0; i < 100 && !(await js('typeof window.show==="function"&&!document.body.classList.contains("wait")')); i++) await sleep(100); console.log('準備まで', Date.now() - t0, 'ms');
+for (let s of steps.split(';;')) {
+  s = s.trim(); if (!s) continue; if (s[0] === '=') { await sleep(+s.slice(1)); continue; } const quiet = s[0] === '!'; if (quiet) s = s.slice(1);
+  if (s[0] === '@') { const [k, ...v] = s.slice(1).split(' '), a = v.map(Number); if (k === 'click') { await mouse('mousePressed', a[0], a[1]); await mouse('mouseReleased', a[0], a[1]); } if (k === 'drag') { await mouse('mousePressed', a[0], a[1]); for (let i = 1; i <= 12; i++) await mouse('mouseMoved', a[0] + (a[2] - a[0]) * i / 12, a[1] + (a[3] - a[1]) * i / 12); await mouse('mouseReleased', a[2], a[3]); } if (k === 'key') for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: v[0] === 'Space' ? ' ' : v[0], code: v[0], windowsVirtualKeyCode: v[0] === 'Space' ? 32 : v[0] === 'Tab' ? 9 : { ArrowLeft: 37, ArrowRight: 39 }[v[0]], text: v[0] === 'Space' ? ' ' : undefined }); }
+  else { const v = await js(s); if (v !== undefined && v !== null) console.log(s.slice(0, 60), '→', typeof v === 'object' ? JSON.stringify(v) : v); }
+  if (!quiet) { await sleep(120); await shot(); }
+}
+console.log([...new Set(logs)].slice(0, 12).map(l => l.slice(0, 1500)).join('\n') || 'エラーなし'); ws.close(); ch.kill(); await sleep(300); fs.rmSync(dir, { recursive: true, force: true });

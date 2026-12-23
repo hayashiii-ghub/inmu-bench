@@ -1,0 +1,7 @@
+// 人1の右ひじが動画の画素に来る、手首の奥行きとひじの向きを探す（ひじは机の上、体の手前側に限る）
+import { person, proj, HALL, DANCE } from './hallbox.mjs'; const P = person(0), play = HALL.act(P.L.keys, true), D = Math.PI / 180, { sub, dot, mad, unit } = DANCE.math;
+const T = { 935: [[487, 587], [435, 680]], 952: [[466, 587], [421, 686]], 970: [[424, 600], [372, 694]], 985: [[386, 608], [343, 712]], 998: [[350, 618], [313, 733]], 1005: [[272, 640], [180, 742]], 1009: [[212, 663], [100, 754]], 1013: [[206, 690], [92, 766]], 1018: [[205, 708], [78, 776]], 1022: [[200, 740], [62, 782]], 1027: [[194, 778], [45, 786]] };
+for (const n in T) { const [w, e] = T[n], all = [];
+  for (let z = -.58; z <= -.10; z += .02) { let best = [1e9]; for (let a = -180; a < 180; a += 6) for (let b = -84; b <= 84; b += 6) { const s = { ...play(+n) }; s.r = [...HALL.px(+n, ...w, z)]; s.rp = [Math.sin(a * D) * Math.cos(b * D), Math.sin(b * D), Math.cos(a * D) * Math.cos(b * D)]; const o = HALL.figure(s, P.L); if (o.E[1][1] < .765 || o.E[1][2] < -.40 && +n < 1005) continue; const p = proj(+n, o.E[1]), d = Math.hypot(p[0] - e[0], p[1] - e[1]); if (d < best[0]) best = [d, z, o, p]; }
+    if (best[2]) { const o = best[2], ax = unit(sub(o.W[1], o.S[1])), r = sub(o.E[1], o.S[1]), q = unit(mad(r, ax, -dot(r, ax))); all.push([best[0], `z${z.toFixed(2)} ${best[0].toFixed(0)}px [${q.map(v => v.toFixed(2))}] ひじ(${o.E[1].map(v => v.toFixed(2)).join()}) 手首(${o.W[1].map(v => v.toFixed(2)).join()})`]); } }
+  console.log(n + '\n  ' + all.sort((a, b) => a[0] - b[0]).slice(0, 5).map(a => a[1]).join('\n  ')); }

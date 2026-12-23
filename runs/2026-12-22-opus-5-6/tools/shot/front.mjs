@@ -1,0 +1,5 @@
+// 正面の大写しで、上着とシャツの輪が画面のどこに写るか: APP=… node front.mjs 秒 [部品…]
+import { DANCE, BODY, THREE, FACE, Dancer, proj, beat } from './side.mjs';
+const t = +process.argv[2], b = (t - 4.189) * 133 / 60, c = DANCE.camera(b), d = new Dancer(new THREE.Group(), 2, FACE.KEYS[0]), p = DANCE.pose(b, 2, false); d.shape(p, DANCE.pose(b - .15, 2, false));
+console.log('S', p.S.map(v => proj(c, v).map(Math.round)).join(' | '), 'E', p.E.map(v => proj(c, v).map(Math.round)).join(' | '), 'W', p.W.map(v => proj(c, v).map(Math.round)).join(' | '), 'N', proj(c, p.N).map(Math.round) + '');
+for (const k of process.argv.slice(3).length ? process.argv.slice(3) : ['jacket', 'shirt']) { const n = { jacket: 13, shirt: 10 }[k], m = { jacket: 49, shirt: 32 }[k]; console.log(k); for (let i = 0; i < n; i++) { const q = []; for (let j = 0; j < m; j++) q.push(proj(c, d.g.get(k, i, j))); const L = q.reduce((a, v) => v[0] < a[0] ? v : a), R = q.reduce((a, v) => v[0] > a[0] ? v : a), r = v => v.slice(0, 2).map(Math.round) + ''; console.log(i, '外', r(L), '|', r(R), '  前の端', r(q[0]), '|', r(q[m - 1])); } }

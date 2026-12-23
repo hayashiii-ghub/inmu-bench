@@ -1,0 +1,7 @@
+// 大写しの後ろの人: 今どこに写るか、動画の位置へ動かすにはどれだけずらすか
+import fs from 'node:fs'; import vm from 'node:vm';
+const V = new URL('../ver/', import.meta.url), w = {}; w.window = w; const c = vm.createContext({ ...w, window: w, console, Math }); for (const f of ['take.js', 'dance.js']) vm.runInContext(fs.readFileSync(new URL(f, V), 'utf8'), c);
+const D = w.DANCE || c.DANCE, beat = t => (t - 4.189) * 133 / 60, R = Math.PI / 180;
+const proj = (cam, p) => { const [x, y, z, yaw, pit, fov] = cam, d = [p[0] - x, p[1] - y, p[2] - z], cy = Math.cos(yaw * R), sy = Math.sin(yaw * R), cp = Math.cos(pit * R), sp = Math.sin(pit * R); const X = d[0] * cy - d[2] * sy, Z0 = d[0] * sy + d[2] * cy, Y = d[1] * cp - Z0 * -sp, Z = -d[1] * sp + Z0 * cp; const f = 538 / Math.tan(fov * R / 2); return [957 + f * X / -Z, 538 - f * Y / -Z, -Z]; };
+for (const t of [7.9, 8.3, 8.5]) { const b = beat(t), cam = D.camera(b, 1914 / 1076, false); console.log(t, 'cam', JSON.stringify(cam).slice(0, 160)); for (let i = 0; i < 5; i++) { const p = D.pose(b, i, false); console.log('  人', i + 1, 'HC', p.HC.map(a => a.toFixed(3)).join(' '), '画面', proj(cam, p.HC).map(a => a.toFixed(1)).join(' ')); } }
+for (const t of [8.633, 9.0, 9.3]) { const b = beat(t), cam = D.camera(b, 1914 / 1076, false); for (let i = 0; i < 5; i++) { const p = D.pose(b, i, false); console.log(t, '人', i + 1, 'HC', p.HC.map(a => a.toFixed(3)).join(' '), '画面', proj(cam, p.HC).map(a => a.toFixed(1)).join(' ')); } }

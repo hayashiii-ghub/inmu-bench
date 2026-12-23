@@ -1,0 +1,4 @@
+// えりの後ろがわの点と首の輪を、胸の姿勢から画素に直す
+import { DANCE, proj, beat } from './side.mjs'; const M = DANCE.math, { add, mul, qrot, sub } = M;
+const I = [[0, 19.2, -7.9], [-3.6, 19.1, -7.2], [-6.8, 18.8, -5], [-8.2, 18.1, -2], [-7.9, 17.4, .2], [-7.3, 16.7, .6], [-7, 16.1, 1], [-6.3, 15.3, 1.7], [-5.6, 14.6, 2.5]], TOP = [[-5.8, 11.3, 4.7], [-7.1, 13.3, 2.6], [-8.2, 15.3, 1], [-9.2, 16.9, -.8], [-8.8, 17.7, -4], [-5.2, 18.1, -7.6], [0, 18.2, -8.8]];
+for (const n of [527, 534, 541, 548, 513]) { const b = beat(n), o = DANCE.pose(b, 2, false), c = DANCE.camera(b), at = v => proj(c, add(o.C, qrot(o.qC, mul(v, .01)))).map(Math.round).join(); console.log(n, 'I', I.map(at).join(' '), '\n   えり上', TOP.map(at).join(' '), '\n   首の根', at([0, 4.5, -1.2]), ' 頭', proj(c, o.HC).map(Math.round).join(), 'HC(胸の座標cm)', qrot(M.qinv(o.qC), sub(o.HC, o.C)).map(v => (v * 100).toFixed(1)).join()); }

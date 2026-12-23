@@ -1,0 +1,2 @@
+exec(open('/private/tmp/claude-501/s/787324840394/scratchpad/bin/ed.py').read())
+edits({'body.js':[("bob(.012, u => -.040 - .030 * Math.exp(-(((u - 64) / 11) ** 2)) - .115 * smooth(u, 98, 132), 0, .006, .0030, .02, .75)(p, n, a, y)","bob(.012, u => -.040 - .030 * Math.exp(-(((u - 62) / 12) ** 2)) - .085 * smooth(u, 98, 132), 0, .006, .0030, -.12, .95)(p, n, a, y)"),("tufts: 700, sweep: 1.0,","tufts: 700, sweep: .5,")]})

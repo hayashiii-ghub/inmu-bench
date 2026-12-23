@@ -1,0 +1,26 @@
+// 目印の画素から、コマごとの頭の向き・位置と、全コマに共通の耳の位置・大きさを解く
+import { DANCE, FACE, THREE, proj, beat } from './side.mjs';
+const M = DANCE.math, { qmul, qrot, add, mul } = M, D = Math.PI / 180;
+const V = {
+  506: { iris: [1237, 437], earT: [935, 395], earB: [985, 558], earBk: [890, 450], noseS: [1328, 518] },
+  513: { earB: [775, 130], noseS: [1412, 95], alar: [1285, 130], mole: [1355, 160] },
+  520: { eyeO: [1048, 428], eyeI: [1168, 458], iris: [1116, 437], irisF: [1256, 440], alar: [1165, 612], earT: [612, 368], earB: [683, 637], earBk: [530, 450] },
+  527: { eyeI: [1155, 47], iris: [1115, 28], irisF: [1278, 38], alar: [1152, 195], earB: [685, 190] },
+  534: { eyeO: [968, 500], eyeI: [1072, 520], iris: [1032, 500], irisF: [1188, 500], alar: [1070, 665], mole: [1143, 705], earT: [555, 408], earB: [630, 670], earBk: [490, 490] },
+  541: { eyeO: [1010, 47], eyeI: [1127, 77], iris: [1087, 53], irisF: [1258, 64], alar: [1122, 215], mole: [1190, 247], earB: [690, 213] },
+  548: { eyeO: [1003, 400], eyeI: [1128, 424], iris: [1088, 400], irisF: [1258, 402], alar: [1120, 572], earT: [632, 313], earB: [705, 577], earBk: [568, 415] } };
+const P3 = { eyeO: [-.0452, -.0008, .084], eyeI: [-.0154, -.0026, .0924], iris: [-.030, -.0002, .0894], irisF: [.0335, -.0008, .0893], alar: [-.0215, -.0339, .0948], mole: [-.007, -.050, .1000], noseS: [0, -.0304, .1095] };
+const A = FACE.FACES[2], F = Object.keys(V), base = F.map(n => { const b = beat(+n); return { b, o: DANCE.pose(b, 2, false), c: DANCE.camera(b) }; });
+// 耳の輪かく: 実際のメッシュの外周と同じ式
+const rim = Array.from({ length: 60 }, (_, i) => { const t = i / 60 * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t); return [c * (c > 0 ? .0135 : .019) * (1 - .22 * Math.max(0, -s)) - .002 * s, s * (s > 0 ? .031 : .033)]; });
+const ear = ([y, z, k, w]) => { const e = new THREE.Euler(-.28, .46, .06, 'YXZ'); return rim.map(([x, q]) => { const v = new THREE.Vector3(-.004 * k, q * .98 * k, x * w * k).applyEuler(e); return [v.x - .0738, v.y - .0150 - y, v.z - .0130 + z]; }); };
+const N = F.length, x0 = [...F.flatMap(() => [0, 0, 0, 0, 0, 0]), A.earY || 0, A.earZ || 0, A.ear || 1, A.earW || 1.18, 0, 0, 0];
+const at = (i, x, v) => { const [y, p, r, X, Y, Z] = x.slice(i * 6, i * 6 + 6), { o } = base[i], q = qmul(o.qH, DANCE.math.euler(y, p, r)); return add(add(o.HC, [X, Y, Z]), qrot(q, add([0, A_EYE, 0], mul(v, 1.035)))); }, A_EYE = -.021;
+const model = x => F.map((n, i) => { const g = {}, c = base[i].c, [dA, dO, dI] = x.slice(N * 6 + 4); for (const k in P3) g[k] = proj(c, at(i, x, add(P3[k], [0, k === 'alar' ? dA : k === 'eyeO' ? dO : k === 'eyeI' ? dI : 0, 0]))); const R = ear(x.slice(N * 6)).map(v => proj(c, at(i, x, v))); g.earT = R.reduce((a, q) => q[1] < a[1] ? q : a); g.earB = R.reduce((a, q) => q[1] > a[1] ? q : a); g.earBk = R.reduce((a, q) => q[0] < a[0] ? q : a); return g; });
+const W = { noseS: .6, mole: .02, earT: .7, earB: .8, earBk: .7 };
+const res = x => { const g = model(x), r = []; F.forEach((n, i) => { const s = base[i].c[5] > 30 ? 1.6 : 1; for (const k in V[n]) { const w = (W[k] || 1) * s; r.push(w * (g[i][k][0] - V[n][k][0]), (k === 'earBk' ? .15 : 1) * w * (g[i][k][1] - V[n][k][1])); } }); for (let i = 0; i < N; i++) { const [y, p, rr, X, Y, Z] = x.slice(i * 6, i * 6 + 6); r.push(y * .8, p * .8, rr * 2.5, Z * 700); } const [ey, ez, ek, ew, dA, dO, dI] = x.slice(N * 6); r.push(dA * 500, dO * 500, dI * 500, ey * 1500, (ez - .010) * 800, (ek - 1) * 60, (ew - 1.3) * 25); return r; };
+const solve = (A, b) => { const n = b.length, m = A.map((r, i) => [...r, b[i]]); for (let i = 0; i < n; i++) { let p = i; for (let j = i + 1; j < n; j++) if (Math.abs(m[j][i]) > Math.abs(m[p][i])) p = j; [m[i], m[p]] = [m[p], m[i]]; for (let j = i + 1; j < n; j++) { const f = m[j][i] / m[i][i]; for (let k = i; k <= n; k++) m[j][k] -= f * m[i][k]; } } const x = Array(n).fill(0); for (let i = n - 1; i >= 0; i--) x[i] = (m[i][n] - m[i].reduce((s, v, k) => k > i && k < n ? s + v * x[k] : s, 0)) / m[i][i]; return x; };
+let x = [...x0]; const cost = r => r.reduce((s, v) => s + v * v, 0), step = i => i >= N * 6 ? [1e-4, 1e-4, 1e-3, 1e-3, 1e-4, 1e-4, 1e-4][i - N * 6] : i % 6 < 3 ? .02 : 1e-4; console.log('はじめ', cost(res(x)).toFixed(0));
+let lam = 1e-3; for (let it = 0; it < 40; it++) { const r = res(x), J = x.map((_, i) => { const y = [...x]; y[i] += step(i); return res(y).map((v, k) => (v - r[k]) / step(i)); }), H = J.map((a, i) => J.map((b, j) => a.reduce((s, v, k) => s + v * b[k], 0) * (i === j ? 1 + lam : 1))), g = J.map(a => -a.reduce((s, v, k) => s + v * r[k], 0)), d = solve(H, g), y = x.map((v, i) => v + d[i]); if (cost(res(y)) < cost(r)) { x = y; lam *= .4; } else lam *= 5; }
+console.log('おわり', cost(res(x)).toFixed(0), '耳 [下げ, 前へ, 大きさ, 幅] 小鼻・目尻・目頭の上下', x.slice(N * 6).map(v => v.toFixed(4)).join()); const g = model(x), g0 = model(x0);
+F.forEach((n, i) => { const o = base[i].o; console.log(n, base[i].b.toFixed(3), '直す量 左右', x.slice(i * 6, i * 6 + 3).map(v => v.toFixed(1)).join(), ' 位置mm', x.slice(i * 6 + 3, i * 6 + 6).map(v => (v * 1000).toFixed(0)).join(), '|', Object.keys(V[n]).map(k => `${k} ${(g0[i][k][0] - V[n][k][0]).toFixed(0)},${(g0[i][k][1] - V[n][k][1]).toFixed(0)}→${(g[i][k][0] - V[n][k][0]).toFixed(0)},${(g[i][k][1] - V[n][k][1]).toFixed(0)}`).join('  ')); });

@@ -1,0 +1,2 @@
+import fs from 'node:fs'; import { DANCE, beat, proj } from './side.mjs'; const J = JSON.parse(fs.readFileSync('facefit.json')), M = DANCE.math;
+J.pose.forEach((p, i) => { const n = +p[0], o = DANCE.pose(beat(n), 2, false), d = M.qmul(M.qinv(o.qH), J.Q[i]), a = 2 * Math.acos(Math.min(1, Math.abs(d[3]))) * 180 / Math.PI, f = DANCE.face(beat(n), 2); console.log(n, '向きの差', a.toFixed(2), '位置の差mm', M.sub(J.HC[i], o.HC).map(v => (v * 1000).toFixed(1)).join(), ' 表情', f.map(v => v.toFixed(3)).join(), '|', J.expr[i].slice(1).map(v => v.toFixed(3)).join()); });

@@ -1,0 +1,3 @@
+import fs from 'node:fs'; import vm from 'node:vm';
+const c = vm.createContext({ console }); c.window = c; for (const f of ['three.min.js', 'take.js', 'dance.js']) vm.runInContext(fs.readFileSync(new URL('../ver/' + f, import.meta.url), 'utf8'), c);
+const D = c.DANCE; const [i, a, b, n = 60] = process.argv.slice(2).map(Number); for (let t = a; t < b; t += 133 / 60 / n) { const o = D.pose(t, i, false); console.log(t.toFixed(3), 'コマ', ((t * 60 / 133 + 4.189) * 30 + 1).toFixed(1), ...[['J', o.J], ['K', o.K], ['A', o.A], ['E', o.E], ['W', o.W]].flatMap(([k, v]) => v.map((p, j) => k + j + '(' + p.map(x => x.toFixed(2)).join(' ') + ')'))); }

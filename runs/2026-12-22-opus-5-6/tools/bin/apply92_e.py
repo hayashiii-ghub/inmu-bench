@@ -1,0 +1,106 @@
+# 横顔の大写し(16.75〜18.55秒)だけで使う、センターの顔・耳
+import json
+exec(open('/private/tmp/claude-501/s/787324840394/scratchpad/bin/ed.py').read())
+J = json.load(open('/private/tmp/claude-501/s/787324840394/scratchpad/shot/facefit.json')); F = J['F']; E = J['ear']
+F.update(brow0=.0172, brow1=.0205, brow2=.0178)   # まゆは、合わせた目印が濃い所の下寄りだったので、拡大して測り直した高さにする
+side = 'side: { ' + ', '.join(f'{k}: {round(v, 4)}' for k, v in F.items()) + ', ' + 'groove: .0025, browR: .010, sock: .008, conv: .317, close: 1' + f', crease: .15, shine: .72, brown: 1, browT: 1.12, browD: .92, lip: \'#9a5c66\', earY: {round(E[0],4)}, earZ: {round(E[1],4)}, ear: {round(E[2],3)}, earW: {round(E[3],3)}, earX: {round(E[6],4)}, earTurn: [{round(E[5],3)}, {round(E[4],3)}] }}'
+K = json.load(open('/private/tmp/claude-501/s/787324840394/scratchpad/shot/tint.json'))
+TINT = ' + '.join('vec3(' + ', '.join(f'{v:.3f}' for v in r) + ')' + m for r, m in zip(K, ['', ' * t.x', ' * t.y', ' * t.x * t.x', ' * t.x * t.y', ' * t.y * t.y']))
+edits({
+'face.js': [
+ ("heel brown browP boxy upturn cheekT'.split", "heel brown browP boxy upturn cheekT eyeZ maskZ foreZ oval ramus groove ridge eyeX browR sock conv close'.split"),
+ ("upturn: 0, cheekT: 0,", "upturn: 0, cheekT: 0, eyeZ: 0, maskZ: 0, foreZ: 0, oval: 0, ramus: 0, groove: 0, ridge: 0, eyeX: 0, browR: 0, sock: 0, conv: 0, close: 0,"),
+ ("EYE = vec3(.032, 0., .0752); const float EYER = .0122, EYEW = .0146;   // 目の中心・玉の半径・切れ長の半分", "EYE0 = vec3(.032, 0., .0752); const float EYER = .0122, EYEW = .0146;   // 目の中心・玉の半径・切れ長の半分\n#define EYE (EYE0 + vec3(eyeX, 0., eyeZ))"),
+ ("smoothstep(-.012, -.070, p.y));\n", "smoothstep(-.012, -.070, p.y)); n = mix(n, 1.9, oval);\n"),
+ ("p.z > zc ? .0925 - zc", "p.z > zc ? .0925 + maskZ - zc"),
+ ("vec3(0., .041, .0235), vec3(.0665, .052, .0705 +", "vec3(0., .041, .0235), vec3(.0665, .052, .0705 + foreZ +"),
+ ("vec3(.001, .0205, .0868), vec3(.05, .0195, .0655)", "vec3(.001, .0205, .0868 + ridge - browR), vec3(.05, .0195, .0655 + ridge - browR)"),
+ (".0072 * browZ, .0062), .02);", ".0072 * browZ + browR, .0062 + browR), .02);"),
+ ("vec3(.0335, .0040, .1045), vec3(.0225", "vec3(.0335, .0040, .1045 + sock), vec3(.0225"),
+ (".045 - .012 * k)", "max(.045 - .012 * k - ramus, .012))"),
+ ("  return line + vec2(mix(a, -b * .75, shut), -b);", "  float z = 1. - close * smoothstep(.05, .60, v); a *= z; b *= z;   // 横顔の大写しでは笑って目を細め、目尻の側が閉じて線になる\n  return line + vec2(mix(a, -b * .75, shut), -b);"),
+ ("mix(c, mouthY + lift - gapH, mix(t, o, smoothstep(.001, .004, gapH))), w);", "mix(c, mouthY + lift - gapH, mix(t, mix(o, pow(max(1. - u * u, 0.), 1.3), close), smoothstep(.001, .004, gapH))), w);"),
+ ("big = smoothstep(.004, .014, gapH);", "big = smoothstep(.004, .014, gapH) * (1. - close);"),
+ ("gz = normalize(vec3(uB.z, uB.w, 1.));", "gz = normalize(vec3(uB.z - side * conv, uB.w, 1.));"),
+ ("  // 鼻: すじ", "  d += groove * g(seg(q.xy, vec2(noseW + .0045, noseY + .012), vec2(mouthW + .0070, mouthY - .002)), .0075) * step(.05, q.z);   // 鼻の横から口の横へのくぼみ\n  // 鼻: すじ"),
+# ここから、横顔の大写し(close)だけの見た目
+ ("  d = sm(d, el(b, vec3(0., chinY + .0190, .0755 + chinZ)", "  if (close > 0.) d = sm(d, cone(b, vec3(.0450, -.040, -.002), vec3(.0400, -.085, .010), .0185, .0170), .028);   // あごの角のうしろを首へなだらかにつなぐ\n  d = sm(d, el(b, vec3(0., chinY + .0190, .0755 + chinZ)"),
+ ("vec3(.90, .84, .72), mix(.25, 1., shine) * smoothstep(-.045,", "vec3(.90, .84, .72), mix(mix(.25, 1., shine), .15, close) * smoothstep(-.045,"),
+ ("mix(uHair * 1.2, uHair * 2.6 + vec3(.016, .013, .009),", "mix(uHair * 1.2 + close * vec3(.020, .010, .008), uHair * 2.6 + vec3(.016, .013, .009) + close * vec3(.030, .015, .012),"),
+ ("d += .020 * smoothstep(0., .0035,", "d += .020 * (1. - close) * smoothstep(0., .0035,"),   # 掘ると、斜めから見たとき奥のくちびるのふちが頂点の粗さでぎざぎざになる。中は光線で描くので、平らでよい
+ ("  // くちびる\n  float mu =", "  if (close > 0.) d = sx(d, -el(b, vec3(.0790, -.0155, .0060), vec3(.0170, .0150, .0120)), .003);   // 耳のくぼみの下\n  // くちびる\n  float mu ="),
+ ("    vec3 col = vec3(.030, .007, .006) * mix(1., 1.2, uHall);".strip(), "vec3 col = mix(vec3(.030, .007, .006) * mix(1., 1.2, uHall), vec3(.055, .009, .008), close); float up = close * smoothstep(.6, .9, smile), agape = close * smoothstep(.0240, .0270, gapH);"),
+ (" - .0060 * smile - .0010 * pow(ax / .02, 2.)", " - .0060 * smile + .0130 * up - .0085 * agape - .0010 * pow(ax / .02, 2.)"),
+ ("mouthY - .0098 + .021 * jaw, s =", "mix(mouthY - .0098 + .021 * jaw, tip - .0080, close), s ="), ("mouthY - .0020 + .010 * pucker +", "mouthY - .0020 + .0070 * agape + .010 * pucker +"), ("(.0005 * pow(abs(w - .5) * 2., 4.) + (ax", "(mix(.0005, .0014, close) * pow(abs(w - .5) * 2., 4.) + (ax"), ("mix(smoothstep(-.16, .06, edge), 1., .8 * uHall)", "mix(smoothstep(-.16, mix(.06, .16, close), edge), 1., .8 * uHall)"),
+ ("vec3(1.02, .95, .88) * mix(1., .95, uHall)", "mix(vec3(1.02, .95, .88), vec3(.95, .76, .70), close) * mix(1., .95, uHall)"),
+ ("mouthY - .0128 + .0045 * smile, .0650 + .0050 * smile), r = vec3(.0188, .0106, .0255)", "mouthY - .0128 + .0045 * smile + .0090 * up - .0045 * agape, .0650 + .0050 * smile), r = vec3(.0188, .0106, .0255) * (1. + .12 * up)"),
+ ("col = vec3(.36, .115, .115) * smoothstep(-.9, .95, h.z)", "col = mix(vec3(.36, .115, .115), vec3(.40, .180, .215), close) * smoothstep(-.9, .95, h.z)"),
+ ("smoothstep(.0030, .0058, r)) * (.90 + .2 *", "smoothstep(.0030, .0058, r)) * mix(vec3(1.), vec3(2.6, 1.7, 1.3), close) * (.90 + .2 *"),
+ ("* mix(.20, 1., smoothstep(-.0002, mix(.0046, .0030, uHall), lid.x - e.y))", "* mix(mix(.20, .60, close), 1., smoothstep(-.0002, mix(.0046, .0030, uHall), lid.x - e.y))"),
+ ("vec3 n = D > 0. ? normalize(m + d * (-B - sqrt(D))) : normalize(m);", "vec3 n = D > 0. && close < .5 ? normalize(m + d * (-B - sqrt(D))) : normalize(m);   // 真横に近い目では光線が玉を外れるので、まぶたの面の向きで代える"),
+ ("float r = acos(clamp(dot(n, gz), -1., 1.)) * EYER;", "float r = acos(clamp(dot(n, gz), -1., 1.)) * EYER * mix(1., 1.30, close);"),
+ ("* iris * mix(1., .10, uHall);", "* iris * mix(1., .10, uHall); if (close > 0.) hGlow = vec3(.80, .72, .68) * smoothstep(.0012, .0006, length((n.xy - gz.xy) * EYER - vec2(.0021, .0014)));   // 横顔の目の光。動画の2コマの4つの目で、黒目の中心から同じだけずれている"),
+ ("hSpec = mix(.20, .03, iris); return", "hSpec = mix(.20, .03, iris) * (1. - close); return"),
+ ("float bt = (q.x - .0105) / .0500,", "float bt = (q.x - .0105) / mix(.0500, .0440, close),"),
+ ("(.92 + .45 * (bh - .42)), 0., .96)", "(.92 + mix(.45, .16, close) * (bh - .42)), 0., .96)"),
+ ("mix(vec3(.010, .007, .007), vec3(.030, .017, .012), uHall), lash * mix(1., .90, uHall));", "mix(mix(vec3(.010, .007, .007), vec3(.055, .017, .012), close), vec3(.030, .017, .012), uHall), lash * mix(1., .90, uHall) * (1. - .6 * close * smoothstep(.1, 1., e.x)));"),
+ ("mix(vec3(.78, .68, .64), vec3(.56, .46, .42), shine), vec3(1.), smoothstep(.08, .82, face_))", "mix(mix(vec3(.78, .68, .64), vec3(.56, .46, .42), shine), vec3(1.10, 1.04, 1.), close), vec3(1.), smoothstep(.08, .82, face_))"),
+ ("(.0007 * age + .0013 * smile * mix(.45, 1., shine))", "(.0007 * age + .0013 * smile * mix(.45, 1., shine)) * mix(1., .35, close)"),
+ ("(r.y > mouthY ? vec3(.80, .74, .72) : vec3(1.));", "(r.y > mouthY ? mix(vec3(.80, .74, .72), vec3(.94, .84, .66), close) : vec3(1.));"),
+ ("hR = mix(hR, .34, lips);", "hR = mix(hR, mix(.34, .50, close), lips);"), ("* (1. - .95 * lash); hCoat", "* (1. - .95 * lash) * (1. - .7 * close * lips); hCoat"),
+ ("  // ひげ\n", "  c *= mix(vec3(1.), vec3(.74, .54, .46), close * g(length((vec2(q.x, r.y) - vec2(noseW + .0022, noseY + .0080)) * vec2(1., .75)), .0060) * step(.06, r.z));   // 小鼻の横の赤茶の影\n  // ひげ\n"),
+ (" + .52 * smoothstep(.0180, .0080, al2);", " + .52 * mix(1., .34, close) * smoothstep(.0180, .0080, al2);"),
+ ("float oil = (.05 + .85 *", "float oil = mix(1., .16, close * smoothstep(-.010, .010, r.y)) * (.05 + .85 *"),
+ ("  if (cov > 0.) { c = mix(c, cI, cov);", """  if (close > 0.) { vec2 t = clamp(p.yz, vec2(-.118, .026), vec2(.068, .104)) * 10.; c *= exp(""" + TINT + """); }   // 横顔のカットの5コマ、約900点で動画と描画の色の比を測り、ゆるやかな面として当てはめた補正
+  // 横顔でほおとひたいに残る光の点。3コマとも頭の上の同じ場所にあった
+  hGlow += close * (1. - cov) * vec3(.50, .45, .43) * (.55 + .9 * smoothstep(.35, .75, fine * .5 + mid * .5)) * (g(length(q - vec3(.0287, -.0265, .0983)), .0027) + .8 * g(length(q - vec3(.0445, -.0275, .0935)), .0030) + .7 * g(length(q - vec3(.0134, .0473, .0978)), .0046) + .45 * g(length(q - vec3(.0175, .0267, .1034)), .0050));
+  if (cov > 0.) { c = mix(c, cI, cov);"""),
+ ("uniform float H[11];\nfloat hairY(float a) { a = abs(a) * 57.29578; const float A[11] = float[11](0., 28., 42., 54., 62., 70., 78., 84., 108., 130., 180.);", "uniform float H[11], A[11];\nfloat hairY(float a) { a = abs(a) * 57.29578;"),
+ ("/** 生えぎわの高さ。角度は 0=正面 180=うしろ */", "/** 生えぎわの高さ。角度は 0=正面 180=うしろ */\nconst ANG = [0, 28, 42, 54, 62, 70, 78, 84, 108, 130, 180];"),
+ ("H: { value: hair.line },", "H: { value: hair.line }, A: { value: ANG },"),
+ ("({ X, line: h.line,", "({ X, line: h.line, ang: h.ang || ANG,"),
+ ("U.H.value = t.line;", "U.H.value = t.line; U.A.value = t.ang;"),
+ ("smoothstep(-.013, .019, hy + .007 *", "smoothstep(mix(-.013, -.006, close), mix(.019, .008, close), hy + .007 *"),
+ ("window.FACE = { NAMES,", "window.FACE = { HEAD, ANG, NAMES,"),
+ ("moles: [[-.007, -.050, .0011], [.0096, -.009, .0010],", side + ", moles: [[-.007, -.050, .0011], [.0096, -.009, .0010],"),
+ ("window.makeFace = (i, hair, key, hallHair = hair) => {", "window.makeFace = (i, hair, key, hallHair = hair, sideHair = hair) => {"),
+ ("const look = [[A, hair], [B, hallHair]].map(", "const look = [[A, hair], [B, hallHair], [{ ...A, ...A.side }, sideHair]].map("),
+ ("  head.userData = { U, face: A, set(...v) {\n    const on = U.uHall.value > 0, { X, ...t } = look[+on],", "  head.userData = { U, face: A, side: false, set(...v) {\n    const on = U.uHall.value > 0, { X, ...t } = look[on ? 1 : this.side ? 2 : 0],"),
+],
+'body.js': [
+ ("const ears = i => [1, -1].map(s => { const e = new THREE.Mesh(EAR, FACE.earMat(i)), A = FACE.FACES[i], k = A.ear || 1; e.position.set(s * .0738, -.0150 - (A.earY || 0), -.0130 + (A.earZ || 0)); e.scale.set(s * k, .98 * k, (A.earW || 1.18) * k); e.rotation.set(-.28, s * -.46, s * -.06, 'YXZ');",
+  "const fitEar = (e, s, A) => { const k = A.ear || 1, [x, y] = A.earTurn || [-.28, -.46]; e.position.set(s * (A.earX || .0738), -.0150 - (A.earY || 0), -.0130 + (A.earZ || 0)); e.scale.set(s * k, .98 * k, (A.earW || 1.18) * k); e.rotation.set(x, s * y, s * -.06, 'YXZ'); };\nconst ears = i => [1, -1].map(s => { const e = new THREE.Mesh(EAR, FACE.earMat(i)); fitEar(e, s, FACE.FACES[i]);"),
+ # 耳の面を組み立てる所を、2つの耳で使い回せるように分ける
+ ("const EAR = (() => {\n  const R = 30, S = 88, v = [], tone = [], ix = [], g = (x, w) => Math.exp(-((x / w) ** 2)), off = (P, x, y) => Math.min(...P.slice(1).map(([c, d], i) => { const [a, b] = P[i], t = clamp(((x - a) * (c - a) + (y - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2), 0, 1); return Math.hypot(x - a - (c - a) * t, y - b - (d - b) * t); }));\n",
+  """const bump = (x, w) => Math.exp(-((x / w) ** 2)), off = (P, x, y) => Math.min(...P.slice(1).map(([c, d], i) => { const [a, b] = P[i], t = clamp(((x - a) * (c - a) + (y - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2), 0, 1); return Math.hypot(x - a - (c - a) * t, y - b - (d - b) * t); }));
+/** 輪かく rim(角度) の中を R×S に割り、高さ H と明るさ shade で彫る。表と裏の2枚 */
+const earMesh = (R, S, rim, H, shade) => {
+  const v = [], tone = [], ix = [];
+  for (const f of [1, -1]) { const at = v.length / 3; for (let i = 0; i <= R; i++) for (let j = 0; j <= S; j++) { const r = i / R, t = j / S * TAU, [X, Y] = rim(t), x = X * r, y = Y * r, h = H(r, t, x, y); v.push(f > 0 ? h + .004 : h * .45 + .004 - .0042 * Math.sqrt(Math.max(0, 1 - r * r)) - .0004, y, x); const dark = f > 0 ? shade(r, t, x, y) : .7; tone.push(dark, dark * dark, dark * dark); if (i < R && j < S) { const k = at + i * (S + 1) + j, q = [k, k + S + 1, k + 1, k + 1, k + S + 1, k + S + 2]; ix.push(...(f > 0 ? q.reverse() : q)); } } }
+  const o = new THREE.BufferGeometry(); o.setAttribute('color', new THREE.Float32BufferAttribute(tone, 3)); o.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); o.setIndex(ix); o.computeVertexNormals(); return o;
+};
+const EAR = (() => {
+  const g = bump;
+"""),
+ ("""  for (const f of [1, -1]) { const at = v.length / 3; for (let i = 0; i <= R; i++) for (let j = 0; j <= S; j++) { const r = i / R, t = j / S * TAU, [X, Y] = rim(t), x = X * r, y = Y * r, h = H(r, t, x, y); v.push(f > 0 ? h + .004 : h * .45 + .004 - .0042 * Math.sqrt(Math.max(0, 1 - r * r)) - .0004, y, x); const dark = f > 0 ? 1 - .66 * hole(x, y) * (1 - g(Math.hypot(x - .0120, y + .0065), .0044)) - .34 * lip(r, t) : .7; tone.push(dark, dark * dark, dark * dark); if (i < R && j < S) { const k = at + i * (S + 1) + j, q = [k, k + S + 1, k + 1, k + 1, k + S + 1, k + S + 2]; ix.push(...(f > 0 ? q.reverse() : q)); } } }
+  const o = new THREE.BufferGeometry(); o.setAttribute('color', new THREE.Float32BufferAttribute(tone, 3)); o.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); o.setIndex(ix); o.computeVertexNormals(); return o;
+})();
+""", """  return earMesh(30, 88, rim, H, (r, t, x, y) => 1 - .66 * hole(x, y) * (1 - g(Math.hypot(x - .0120, y + .0065), .0044)) - .34 * lip(r, t));
+})();
+/** 横顔の大写しだけで使う耳。みぞと山の位置 [前後, 上下] は、動画の耳の画素を耳の面へ移して読んだ。前のふちはほおの面に沿って沈み、継ぎ目を見せない */
+const EAR3 = (() => {
+  const g = bump, rim = t => { const c = Math.cos(t), s = Math.sin(t); return [c * (c > 0 ? .0205 : .019) * (1 - .12 * Math.max(0, -s)) - .002 * s, s * (s > 0 ? .031 : .033)]; };
+  const Y1 = [[-.0029, -.0137], [-.0071, -.0091], [-.0088, .0017], [-.0057, .0109], [-.0006, .0195]], Y2 = [[-.0050, .0100], [.0045, .0105]], shell = [[.0030, .0028], [-.0041, -.0050]];   // 山
+  const front = [[.0059, .0250], [.0076, .0141], [.0061, .0030]], fold = [[-.0033, .0075], [.0057, .0058]], hole = [[.0094, .0010], [.0066, -.0070], [.0074, -.0145], [.0086, -.0172]], root = [[.0162, -.0171], [.0114, -.0335]];   // みぞ
+  const back = t => smooth(-Math.cos(t), -.75, .1), lobe = t => smooth(-Math.sin(t), .62, .92), lip = (r, t) => g(r - .79, .065) * smooth(-Math.cos(t), -.55, .15) * (1 - smooth(-Math.sin(t), .5, .85)), bowl = (x, y) => Math.exp(-(Math.hypot((x - .0005) / .0085, (y + .0055) / .0100) ** 4)), deep = y => mix(.0013, .0019, smooth(-y, .006, .015));
+  return earMesh(46, 128, rim, (r, t, x, y) => { const F = .84 * x - .0011, up = Math.sin(t);
+    return .5 * (F + Math.sqrt(F * F + 9e-6)) - .0095 * smooth(r, .74, 1) * smooth(Math.cos(t), -.12, .36) + .0048 * g(r - .92, .065) * Math.max(back(t), smooth(up, .3, .8)) * (1 - lobe(t)) - .0030 * lip(r, t) + .0042 * Math.max(g(off(Y1, x, y), .0028), .7 * g(off(Y2, x, y), .0024)) + .0018 * g(off(shell, x, y), .0028) - .0024 * g(off(front, x, y), .0013) - .0014 * g(off(fold, x, y), .0012) - .0045 * bowl(x, y) - .0050 * g(off(hole, x, y), deep(y)) + .0016 * g(Math.hypot(x - .0126, y + .0100), .0050) + .003 * lobe(t) * g(r - .75, .3) + .006 * r * r * back(t); },
+    (r, t, x, y) => (1 - .80 * g(off(hole, x, y), deep(y))) * (1 - .40 * g(off(front, x, y), .0012)) * (1 - .24 * g(off(fold, x, y), .0012)) * (1 - .34 * lip(r, t)) * (1 - .10 * bowl(x, y)) * (1 - .28 * g(off(root, x, y), .0015)));
+})();
+"""),
+ ("const ANG = [0, 28, 42, 54, 62, 70, 78, 84, 108, 130, 180]", "const ANG = FACE.ANG"),
+ ("    if (i) this.head.add(...ears(i));", "    if (i) this.head.add(...(this.ears = ears(i)));"),
+ ("    const nk = .5 + w / 2,", "    const nk = (.5 + w / 2) * (p.shut ? .86 : 1),"),
+ ("    place(this.head, add(p.HC, qrot(p.qH, [0, this.look.eye, 0])), p.qH); this.head.userData.set(...face);", "    const A = this.head.userData.face, side = !!(p.shut && A.side); if (side !== this.head.userData.side) { this.head.userData.side = side; this.ears?.forEach((e, k) => { fitEar(e, 1 - 2 * k, side ? { ...A, ...A.side } : A); e.geometry = side ? EAR3 : EAR; }); }\n    place(this.head, add(p.HC, qrot(p.qH, [0, this.look.eye, 0])), p.qH); this.head.userData.set(...face);"),
+],
+})

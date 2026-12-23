@@ -1,0 +1,4 @@
+// 時刻を直接飛ばしたときと順に再生したときで、同じ絵になるか: node jumpear.mjs
+import { execFileSync } from 'node:child_process';
+const code = `(()=>{const g=stage.gl.getContext(),W=g.drawingBufferWidth,H=g.drawingBufferHeight,grab=()=>{const p=new Uint8Array(W*H*4);g.readPixels(0,0,W,H,g.RGBA,g.UNSIGNED_BYTE,p);return p};const o=[];for(const [n,b] of [['大写し',9],['親指',15],['回転',23],['横顔',29.5],['行進',40],['倒立',56],['食堂',62],['最初',2]]){const from=t=>{show(t);show(b);return grab()};const A=from(b-.2),B=from(n==='最初'?62:2),C=from(29.5);let m=0,k=0;for(const X of [B,C])for(let i=0;i<A.length;i++){const d=Math.abs(A[i]-X[i]);if(d>m)m=d;if(d>3)k++}o.push(n+' 最大の差 '+m+' (3より大きい所 '+k+')')}return o.join(' / ')})()`;
+console.log(execFileSync('node', ['ui.mjs', '../frames/sp', '1280x720@1', '!' + code], { maxBuffer: 1e8 }).toString().split('\n').filter(l => /→|エラー|ERR|EVAL/.test(l)).map(l => l.replace(/^.*→/, '')).join('\n'));

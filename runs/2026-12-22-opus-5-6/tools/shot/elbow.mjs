@@ -1,0 +1,6 @@
+// 手首の奥行きとひじの向きを総当たりして、ひじが動画の画素に来る組を出す（人2）
+import { person, proj, HALL } from './hallbox.mjs'; const P = person(1), play = HALL.act(P.L.keys, true), D = Math.PI / 180;
+const T = { 940: [[622, 652], [580, 655], [747, 657], [792, 657]], 970: [[592, 650], [549, 660], [735, 670], [775, 668]], 998: [[548, 655], [486, 648], [705, 665], [724, 662]], 1009: [[530, 655], [466, 665], [695, 680], [711, 668]], 1018: [[530, 650], [467, 670], [690, 680], [688, 676]], 1027: [[597, 592], [476, 660], [690, 690], [682, 682]] };
+for (const n in T) for (const [k, q, j] of [['r', 'rp', 1], ['l', 'lp', 0]]) { const [w, e] = j ? T[n].slice(0, 2) : T[n].slice(2), out = [];
+  for (let z = -.70; z <= -.33; z += .04) { let best = [1e9]; for (let a = -180; a < 180; a += 10) for (let b = -80; b <= 80; b += 10) { const s = { ...play(+n) }; s[k] = [...HALL.px(+n, ...w, z)]; s[q] = [Math.sin(a * D) * Math.cos(b * D), Math.sin(b * D), Math.cos(a * D) * Math.cos(b * D)]; const o = HALL.figure(s, P.L), p = proj(+n, o.E[j]), d = Math.hypot(p[0] - e[0], p[1] - e[1]); if (d < best[0]) best = [d, s[q].map(v => +v.toFixed(2)).join(), p.map(Math.round).join(), o.E[j][2].toFixed(2)]; } out.push(`z${z.toFixed(2)} ${best[0].toFixed(0)}px [${best[1]}] ひじz${best[3]}`); }
+  console.log(n, k, out.join(' | ')); }

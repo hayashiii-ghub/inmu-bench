@@ -1,0 +1,2 @@
+// センターの胸の中心・あご・ベルトの画素
+import { DANCE, FACE, proj } from './side.mjs'; const M = DANCE.math, A = FACE.FACES[2]; for (const t of process.argv.slice(2)) { const b = (+t - 4.189) * 133 / 60, c = DANCE.camera(b), p = DANCE.pose(b, 2, false), q = proj(c, M.add(p.P, M.qrot(p.qP, [0, .105, .12]))), k = proj(c, M.add(p.HC, M.qrot(p.qH, [0, -.145, .085]))), m = proj(c, M.add(p.C, M.qrot(p.qC, [0, -.05, .12]))); console.log(t, Math.round((q[0] + m[0]) / 2), Math.round(k[1]), Math.round(q[1])); }

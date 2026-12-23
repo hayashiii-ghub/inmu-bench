@@ -1,0 +1,4 @@
+// 1コマの描画にかかる時間（GPU の終わりまで待つ）: node speed.mjs 幅x高さ@dpr
+import { execFileSync } from 'node:child_process';
+const code = "(async()=>{const g=stage.gl.getContext(),px=new Uint8Array(4),out=[];show(0);for(const [n,a,z] of [['寄り',0,4],['全員',4.1,8],['大写し',8.1,11.5],['親指',11.6,19],['横顔',28,31.8],['行進',32,51],['倒立',52,59.5],['食堂',59.6,66.5]]){const t=[];for(let i=0;i<24;i++){const b=a+(z-a)*i/24,s=performance.now();show(b);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);t.push(performance.now()-s)}t.sort((x,y)=>x-y);out.push(n+' '+t[12].toFixed(1)+' / 最大 '+t[23].toFixed(1))}return out.join('  ')})()";
+console.log(process.argv[2], execFileSync('node', ['ui.mjs', '../frames/sp', process.argv[2], '!' + code], { maxBuffer: 1e8 }).toString().split('\n').filter(l => /→|エラー|ERR|EVAL|準備/.test(l)).map(l => l.replace(/^.*→/, '')).join('\n'));

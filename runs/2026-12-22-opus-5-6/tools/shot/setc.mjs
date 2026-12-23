@@ -1,0 +1,1 @@
+import fs from 'node:fs'; import { DANCE, beat } from './side.mjs'; const J = JSON.parse(fs.readFileSync('ba.json')); J.C = J.FR.map((n, i) => DANCE.math.add(DANCE.pose(beat(+n), 2, false).HC, J.x.slice(i * 6 + 3, i * 6 + 6))); fs.writeFileSync('ba.json', JSON.stringify(J)); console.log(J.C.length);

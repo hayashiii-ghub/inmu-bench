@@ -1,0 +1,2 @@
+// 横顔のカットで、センターの体のいちばん手前の奥行き（カメラから, m）
+import { DANCE, beat } from './side.mjs'; const M = DANCE.math; for (const n of [506, 513, 520, 527, 534, 541, 548, 553]) { const b = beat(n), c = DANCE.camera(b), p = DANCE.pose(b, 2, false), f = M.qrot(M.euler(c[3], -c[4], 0), [0, 0, -1]), d = v => M.dot(M.sub(v, c.slice(0, 3)), f); console.log(n, 'HC', d(p.HC).toFixed(2), 'S手前', d(p.S[1]).toFixed(2), 'E手前', d(p.E[1]).toFixed(2), '人3', d(DANCE.pose(b, 3, false).HC).toFixed(2), '人1', d(DANCE.pose(b, 1, false).HC).toFixed(2)); }

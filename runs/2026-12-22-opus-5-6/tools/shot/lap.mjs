@@ -1,0 +1,7 @@
+// 人4のひざ掛けの点が、食卓や床に対しておかしな所にないかを調べる
+import { HALL, DANCE, THREE, proj } from './hallbox.mjs';
+const L = HALL.CAST.find(l => l.who === 3), play = HALL.act(L.keys, true), pose = n => HALL.figure(play(n), L), D = L.drapes(pose, L.w || 1);
+for (const [k, d] of Object.entries(D)) { let lo = [9, 0], out = []; const R = d.cut.length - 1; for (let i = 0; i <= R; i++) for (let j = 0; j <= d.cols; j++) { const p = d.still(i, j); if (p.some(v => !Number.isFinite(v))) out.push([i, j, 'NaN']); if (p[1] < lo[0]) lo = [p[1], i, j, p]; if (i === R || i === 0) ; }
+  console.log(k, '列', d.cols, '段', R, '最も低い点', lo[0].toFixed(3), lo.slice(1, 3), lo[3].map(v => v.toFixed(3)).join(), '壊れた点', out.length);
+  for (const i of [0, 7, R]) console.log('  段', i, [0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66].filter(j => j <= d.cols).map(j => { const p = d.still(i, j); return j + ':' + proj(1018, p).map(Math.round) + ' y' + p[1].toFixed(3) + ' z' + p[2].toFixed(2); }).join(' | ')); }
+const g = new HALL.Robed(new THREE.Group(), L, new THREE.Group(), pose).g; for (const k of Object.keys(D)) { const s = g.s[k]; console.log(k, '格子', JSON.stringify({ ...s, arc: undefined, data: undefined }).slice(0, 300)); let zero = 0; for (let i = 0; i < D[k].cut.length; i++) for (let j = 0; j <= D[k].cols + 1; j++) { const p = g.get(k, i, j); if (p && Math.hypot(...p.slice(0, 3)) < .3) zero++, console.log('  原点に近い点', i, j, p.map(v => v.toFixed(2)).join()); } }

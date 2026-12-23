@@ -1,0 +1,3 @@
+// ba.json の胸の向き・位置を、dance.js の表 [拍, 左右, 前傾, かしげ, 頭のずれ x, y, z(mm)] に直す
+import fs from 'node:fs'; import { DANCE, beat } from './side.mjs'; const M = DANCE.math, { qrot, qlerp, add, sub, mul, euler } = M;
+const { x: X, FR, C } = JSON.parse(fs.readFileSync('ba.json')); FR.forEach((n, i) => { const p = X.slice(i * 6, i * 6 + 6), q = euler(...p.slice(0, 3)), o = DANCE.pose(beat(+n), 2, false), k = add(add(qrot(q, [0, .045, -.012]), qrot(qlerp(q, o.qH, .5), [0, .085, .012])), qrot(o.qH, [0, .115, .012])), nk = sub(sub(o.HC, C[i]), k); console.log(n, `[${beat(+n).toFixed(3)}, ${p.slice(0, 3).map(v => v.toFixed(1)).join(', ')}, ${nk.map(v => Math.round(v * 1000)).join(', ')}]`); });

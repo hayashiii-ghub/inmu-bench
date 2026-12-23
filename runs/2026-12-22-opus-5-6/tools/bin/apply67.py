@@ -1,0 +1,5 @@
+exec(open('/private/tmp/claude-501/s/787324840394/scratchpad/bin/ed.py').read())
+edits({'hall.js':[("[1013, { e: [595, 461, -.86],","[1013, { e: [599, 462, -.86],"),("[1016, { e: [568, 460, -.86] }], [1018, { e: [562, 457, -.86],","[1016, { e: [578, 462, -.86] }], [1018, { e: [573, 459, -.86],")]})
+p='/Users/hayashi/work/sandbox/2026-12-22/rooftop-dance/face.js'; s=open(p).read().split('\n')
+for i in (11,14): assert s[i].startswith('  { ...BASE, boxy: .15,') and 'earZ' not in s[i]; s[i]=s[i].replace('{ ...BASE, boxy: .15,','{ ...BASE, boxy: .15, earZ: .010,',1)
+open(p,'w').write('\n'.join(s))

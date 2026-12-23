@@ -1,0 +1,4 @@
+// 各時刻の5人の顔の中心（画面の画素）と、1cm が何画素かを出す: node heads.mjs 秒…
+import { createRequire } from 'module'; const R = createRequire(import.meta.url), D = '/Users/hayashi/work/sandbox/2026-12-22/rooftop-dance/'; R(D + 'take.js'); const A = R(D + 'dance.js'), r = Math.PI / 180;
+const out = {}; for (const t of process.argv.slice(2)) { const b = (t - 4.189) * 133 / 60, v = A.camera(b), f = 538 / Math.tan(v[5] * r / 2); out[t] = [0, 1, 2, 3, 4].map(i => { const h = A.pose(b, i, false).HC, d = [h[0] - v[0], h[1] - v[1], h[2] - v[2]], y = -v[3] * r, p = -v[4] * r; const X = d[0] * Math.cos(y) + d[2] * Math.sin(y), Z = -d[0] * Math.sin(y) + d[2] * Math.cos(y), Y2 = d[1] * Math.cos(p) - Z * Math.sin(p), Z2 = d[1] * Math.sin(p) + Z * Math.cos(p); return [957 + X / -Z2 * f, 538 - Y2 / -Z2 * f, f / -Z2 / 100].map(q => Math.round(q * 10) / 10); }); }
+console.log(JSON.stringify(out));

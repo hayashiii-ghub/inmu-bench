@@ -1,0 +1,2 @@
+const D=require('/Users/hayashi/work/sandbox/2026-12-22/rooftop-dance/dance.js');const o=require('./fit_fall.json');const ME=D.CREW[3];
+for(const q of o.slice(-5)){const p=D.rig(q.s,ME,true),r=a=>a.map(v=>+v.toFixed(2));console.log(q.t,'P',r(p.P),'C',r(p.C),'SL',r(p.S[0]),'WL',r(p.W[0]),'tgtL',r([q.s.wL[0]+ME.x,q.s.wL[1],q.s.wL[2]+ME.z]),q.s.wL[3],'SR',r(p.S[1]),'WR',r(p.W[1]),'tgtR',r([q.s.wR[0]+ME.x,q.s.wR[1],q.s.wR[2]+ME.z]),q.s.wR[3],'AR',r(p.A[1]),'AL',r(p.A[0]))}

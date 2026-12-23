@@ -1,0 +1,5 @@
+import fs from 'node:fs'; import vm from 'node:vm';
+const c = vm.createContext({ console }); c.window = c; for (const f of ['three.min.js', 'take.js', 'dance.js']) vm.runInContext(fs.readFileSync(new URL('../ver/' + f, import.meta.url), 'utf8'), c);
+const D = c.DANCE, step = 133 / 60 / 60, nm = ['P', 'C', 'N', 'HC', 'S0', 'S1', 'E0', 'E1', 'W0', 'W1', 'K0', 'K1', 'A0', 'A1'], get = o => [o.P, o.C, o.N, o.HC, ...o.S, ...o.E, ...o.W, ...o.K, ...o.A];
+const far = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]));
+for (let i = 0; i < 5; i++) { const hits = []; let prev, pv; for (let b = 4.05; b < 59.5; b += step) { const q = get(D.pose(b, i, false)); if (prev && !D.SHOTS.some(s => Math.abs(s[0][0] - b) < step * 1.2)) { const v = q.map((p, k) => far(p, prev[k])); if (pv) v.forEach((x, k) => { const acc = x - pv[k]; if (x > .16 && acc > .06) hits.push(`${b.toFixed(2)}:${nm[k]} ${(pv[k] * 100).toFixed(0)}→${(x * 100).toFixed(0)}cm`); }); pv = v; } else pv = null; prev = q; } console.log('人', i + 1, hits.join('  ')); }

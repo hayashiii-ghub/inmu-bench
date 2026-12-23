@@ -1,0 +1,7 @@
+// 人1の右ひじ: 決めた手首のまま、動画のひじの画素にいちばん近い張り方を、前のコマから続くように探す
+import { person, proj, HALL, DANCE } from './hallbox.mjs'; const P = person(0), play = HALL.act(P.L.keys, true), D = Math.PI / 180, { sub, dot, mad, unit } = DANCE.math;
+const T = { 933: [406, 692], 952: [386, 706], 966: [351, 711], 983: [299, 727], 1000: [250, 741], 1004: [203, 733], 1006: [168, 738], 1008: [118, 744], 1010: [92, 750], 1012: [82, 764], 1014: [78, 776], 1015: [76, 780], 1017: [75, 780], 1018: [75, 780], 1019.5: [75, 786], 1021: [74, 798], 1024: [71, 806], 1027: [68, 812] };
+let was;
+for (const n in T) { const e = T[n]; let best = [1e9]; const s = { ...play(+n) };
+  for (let a = -180; a < 180; a += 4) for (let b = -88; b <= 40; b += 4) { s.rp = [Math.sin(a * D) * Math.cos(b * D), Math.sin(b * D), Math.cos(a * D) * Math.cos(b * D)]; const o = HALL.figure(s, P.L), E = o.E[1]; if (E[0] > -1.0 && E[1] < .80 || E[2] < -.34) continue; const ax = unit(sub(o.W[1], o.S[1])), r = sub(E, o.S[1]), q = unit(mad(r, ax, -dot(r, ax))), p = proj(+n, E), d = Math.hypot(p[0] - e[0], p[1] - e[1]) + (was ? 14 * (1 - dot(q, was)) : 0); if (d < best[0]) best = [d, o, p, q]; }
+  const [, o, p, q] = best; was = q; console.log(n, `rp: [${q.map(v => +v.toFixed(2)).join(', ')}]`, 'ずれ', Math.round(p[0] - e[0]), Math.round(p[1] - e[1]), 'ひじ', [...o.E[1]].map(v => v.toFixed(2)).join(), '手首', [...o.W[1]].map(v => v.toFixed(2)).join(), '伸び', Math.hypot(...sub(o.W[1], o.S[1])).toFixed(2)); }

@@ -1,0 +1,8 @@
+// 画素 → 頭皮の上の [角度(度), 高さ(m)] と、顔の正面の平面上の [x, y](mm)。センターの頭で計算する: node hairuv.mjs 秒 "x,y" …
+import { DANCE, FACE, BODY, M, beat, proj, headAt } from './side.mjs';
+const D = Math.PI / 180, [t, ...pts] = process.argv.slice(2), b = beat(+t * 30 + 1), o = DANCE.pose(b, 2, false), c = DANCE.camera(b), look = FACE.HEADLOOK || {};
+const f = 538 / Math.tan(c[5] * D / 2), ray = (u, v) => { const d = [(u - 957) / f, -(v - 538) / f, -1], p = c[4] * D, y = c[3] * D, a = [d[0], d[1] * Math.cos(p) - d[2] * Math.sin(p), d[1] * Math.sin(p) + d[2] * Math.cos(p)]; return M.unit([a[0] * Math.cos(y) + a[2] * Math.sin(y), a[1], -a[0] * Math.sin(y) + a[2] * Math.cos(y)]); };
+const qi = M.qinv(o.qH), ro = M.sub(M.mul(M.qrot(qi, M.sub(c.slice(0, 3), o.HC)), 1 / 1.035), [0, -.021 / 1.035, 0]), SC = BODY.scalp;
+console.log('中心の画素', proj(c, headAt(o, [0, 0, .08])).map(Math.round), 'px/mm', (() => { const a = proj(c, headAt(o, [0, 0, .085])), q = proj(c, headAt(o, [.01, 0, .085])); return Math.hypot(a[0] - q[0], a[1] - q[1]) / 10; })().toFixed(3));
+for (const s of pts) { const [u, v] = s.split(',').map(Number), d = M.qrot(qi, ray(u, v)), m = (() => { let t = 0, best = 9, at = 0; const t0 = -M.dot(ro, d); for (t = t0 - .2; t < t0 + .05; t += Math.max(.0002, SC(M.mad(ro, d, t)) * .7)) { const v = SC(M.mad(ro, d, t)); if (v < best) { best = v; at = t; } if (v < .0002) break; } return [at, best]; })(), p = M.mad(ro, d, m[0]), tz = (.085 - ro[2]) / d[2], w = M.mad(ro, d, tz);
+  console.log(s.padEnd(10), '角度', (Math.atan2(p[0], p[2]) / D).toFixed(1), '高さ', p[1].toFixed(4), 'x', p[0].toFixed(4), m[1] < .001 ? '' : `頭皮の外 ${(m[1] * 1000).toFixed(1)}mm`, ' 平面 x,y(mm)', (w[0] * 1000).toFixed(1), (w[1] * 1000).toFixed(1)); }

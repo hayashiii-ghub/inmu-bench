@@ -1,0 +1,3 @@
+// カメラと、センターの頭の位置: APP=… node camp.mjs 秒…
+import fs from 'node:fs'; import vm from 'node:vm'; const box = vm.createContext({ console }); box.window = box; for (const f of ['take.js', 'dance.js']) vm.runInContext(fs.readFileSync(process.env.APP + f, 'utf8'), box);
+for (const t of process.argv.slice(2)) { const b = (+t - 4.189) * 133 / 60, c = box.DANCE.camera(b), p = box.DANCE.pose(b, 2, false); console.log(t, 'b', b.toFixed(2), 'cam', c.map(v => +v.toFixed(3)).join(' '), 'head', p.HC.map(v => +v.toFixed(3)).join(' '), '距離', Math.hypot(...p.HC.map((v, i) => v - c[i])).toFixed(3), 'px/mm', (538 / Math.tan(c[5] * Math.PI / 360) / Math.hypot(...p.HC.map((v, i) => v - c[i])) / 1000).toFixed(2)); }

@@ -1,0 +1,3 @@
+// シャツの各シートの縁が、画面のどこに来るか: node shpts.mjs コマ
+import { DANCE, proj, beat } from './side.mjs'; import fs from 'node:fs'; const M = DANCE.math, src = fs.readFileSync('../ver/body.js', 'utf8'), i = src.indexOf('const SHIRT = ['), S = eval(src.slice(i + 14, src.indexOf('\n];', i) + 2));
+for (const n of process.argv.slice(2).map(Number)) { const b = beat(n), c = DANCE.camera(b), p = DANCE.pose(b, 2, false); console.log('コマ', n); S.forEach(([I, O], k) => { for (const [t, L] of [['内', I], ['外', O]]) console.log(k + 1, t, L.map(v => proj(c, M.add(p.C, M.qrot(p.qC, M.mul(v, .01)))).slice(0, 2).map(Math.round).join()).join(' ')); }); }
