@@ -351,7 +351,11 @@ dialog form {
   }
   dialog h1 {
     padding: 28px 24px 0;
-    font-size: 34px;
+    /* 幅320pxでも1行に収める */
+    font-size: min(34px, 9.5vw);
+  }
+  #title {
+    outline: 0;
   }
   dialog form,
   .credit {

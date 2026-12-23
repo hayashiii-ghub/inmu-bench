@@ -332,6 +332,10 @@ guide.showModal();
 if (matchMedia("(pointer: coarse)").matches) {
   start.hidden = true;
   say("スマホでは重くて動かせません。パソコンで開いてください。");
+  // 窓を開くと、中の最初のリンクが選ばれ、iPhone の Safari は枠を付ける。見出しから始め、枠はキーで移ったときだけ出す
+  const title = $("title");
+  title.tabIndex = -1;
+  title.focus();
 } else {
   prepare().then(() => {
     say("音が出ます。");
