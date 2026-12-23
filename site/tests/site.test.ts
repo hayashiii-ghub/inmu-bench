@@ -31,13 +31,24 @@ test("測れなかった数字がある回や、短い回も、表に出せる",
   expect(cells({ ...run, hours: 1, tokens: { output: 8200 } })[3]).toBe("8,200トークン");
 });
 
-test("ペンキの字で書く文が、書体に入っている字だけでできている", () => {
-  const letters = readFileSync(resolve(root, "site/src/paint.txt"), "utf8");
-  const painted = [...page().matchAll(/class="paint">(.*?)<\/(?:h1|h2|blockquote)>/g)]
-    .map(([, text]) => text!.replaceAll("<wbr>", ""))
+/** 書体に入っていない字 */
+const missing = (text: string, list: string) => {
+  const letters = readFileSync(resolve(root, "site/src", list), "utf8");
+  return [...new Set(text)]
+    .filter((letter) => !letters.includes(letter) && letter !== "\n")
     .join("");
-  expect(painted).toContain("お題");
-  expect(painted.split("").filter((letter) => !letters.includes(letter))).toEqual([]);
+};
+
+test("ページに出る字が、どれも書体に入っている", () => {
+  const client = readFileSync(resolve(root, "site/src/client.ts"), "utf8");
+  const said = client.match(/"[^"\n]*"|`[^`]*`/g)!.join("");
+  expect(missing(page() + said, "letters.txt")).toBe("");
+
+  const painted = page()
+    .match(/(?<=class="paint">).*?(?=<\/)/g)!
+    .join("");
+  expect(painted).toContain("この動画");
+  expect(missing(painted, "paint.txt")).toBe("");
 });
 
 test("見比べる回には、作った範囲とモデルの名前がある", () => {

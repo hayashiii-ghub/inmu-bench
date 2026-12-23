@@ -15,7 +15,7 @@ const TASK = "dance";
 interface Task {
   credit: string;
   length: number;
-  /** 曲の速さと、拍を数え始める時刻。手すりの縦棒の位置になる */
+  /** 曲の速さと、拍を数え始める時刻。つまみの列のマス目になる */
   bpm: number;
   beat: number;
   /** 場面の始まりと名前 */
@@ -140,7 +140,7 @@ const floor = (): string =>
           : name === "結果"
             ? results(body)
             : `<div>${html(body)}</div>`;
-      return `<section id="${name}"><h2 class="paint">${name}</h2>${inside}</section>`;
+      return `<section id="${name}"><h2>${name}</h2>${inside}</section>`;
     })
     .join("\n        ");
 
@@ -167,7 +167,7 @@ export const page = (): string => {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>inmu-bench</title>
     <meta name="description" content="${escape(lead)}" />
-    <meta name="theme-color" content="#cdccd4" />
+    <meta name="theme-color" content="#0a2055" />
     <link rel="canonical" href="${SITE}" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="${SITE}" />
@@ -179,7 +179,7 @@ export const page = (): string => {
     <meta property="og:image:alt" content="左が元の動画、右が AI の書いたコードの画面" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="preload" href="/src/paint.woff2" as="font" type="font/woff2" crossorigin />
+    ${["paint", "gothic", "mincho"].map((name) => `<link rel="preload" href="/src/${name}.woff2" as="font" type="font/woff2" crossorigin />`).join("\n    ")}
     <link rel="stylesheet" href="/src/style.css" />
     <script type="module" src="/src/client.ts"></script>
   </head>
@@ -233,7 +233,7 @@ export const page = (): string => {
       </section>
 
       <div class="floor">
-        <p class="lead">${inline(lead)}</p>
+        <div class="lead">${lead.replace(/[^。]+。/g, (text) => `<p>${inline(text)}</p>`)}</div>
         ${floor()}
       </div>
     </main>
