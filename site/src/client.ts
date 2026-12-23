@@ -3,13 +3,10 @@
 interface Run {
   id: string;
   range: [number, number];
+  live: boolean;
 }
-type App = Window & { show?: (beat: number) => void };
-
-// 完成品に、指定した秒の1コマを描かせる方法。作りは回ごとに違うので、外から動かせる物だけをここに書く。無い回は録画だけで見比べる
-const DRAW: Record<string, (app: App, time: number) => void> = {
-  "2026-12-22-opus-5-6": (app, time) => app.show?.(((time - 4.189) * 133) / 60),
-};
+/** 完成品に、time 秒の1コマを描かせる。準備ができるまでは false を返す（runs/<回>/live.js） */
+type Draw = (app: Window, time: number) => boolean | void;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -26,7 +23,10 @@ const runs = JSON.parse($("runs").textContent) as Run[];
 // 完成品は、組み立てに数秒、動かすのにも重い計算が要る。スマホでは固まるので、録画だけを見せる
 const touch = matchMedia("(pointer: coarse)").matches;
 
-let run = runs.find(({ id }) => id === $<HTMLSelectElement>("run")?.value) ?? runs[0]!;
+/** URL の # で名指しされた回。無ければ先頭の回を映す */
+const named = () => runs.find(({ id }) => location.hash === `#${id}`);
+
+let run = named() ?? runs[0]!;
 let asked: Run | undefined; // 動画を取りに行った回
 let loaded = false;
 let playing = false;
@@ -39,14 +39,14 @@ let settled = 0; // 動き出しが落ち着く時刻。ずれは、ここを過
 let turn = 0;
 let loud: HTMLVideoElement | undefined;
 let frame: HTMLIFrameElement | undefined;
-let app: App | undefined;
+let draw: ((time: number) => unknown) | undefined;
 
 /** 終わりの1コマで「作っていない」と出さないよう、前後に少し余裕を持たせる */
 const covers = (time: number) => time > run.range[0] - 0.05 && time < run.range[1] + 0.05;
 
 const paint = (time: number) => {
   const scene = scenes.findLast((button) => Number(button.dataset.time) <= time + 0.02);
-  compare.style.setProperty("--at", String(time / Number(seek.max)));
+  compare.style.setProperty("--at", String(time));
   if (!held) seek.value = String(time);
   seek.setAttribute("aria-valuetext", `${Math.floor(time)}秒 ${scene?.textContent}`);
   if (loaded) $("now").textContent = `${scene?.textContent} ${time.toFixed(1)}秒`;
@@ -115,7 +115,7 @@ const align = () => {
 const tick = (_: number, { mediaTime }: VideoFrameCallbackMetadata) => {
   paint(mediaTime);
   if (!original.paused) align();
-  if (app && covers(mediaTime)) DRAW[run.id]?.(app, mediaTime);
+  if (covers(mediaTime)) draw?.(mediaTime);
   original.requestVideoFrameCallback(tick);
 };
 
@@ -147,10 +147,10 @@ const describe = () => {
   if (touch) say("コードの画面は録画。コードそのものは、パソコンで動かせる。");
   else
     say(
-      app ? "コードの画面は、いまこのブラウザで動いている（音は録画）。" : "コードの画面は録画。",
+      draw ? "コードの画面は、いまこのブラウザで動いている（音は録画）。" : "コードの画面は録画。",
     );
   $("live").textContent = frame ? "録画に戻す" : "ここでコードを動かす";
-  $("live").hidden = touch || !loaded || !(run.id in DRAW);
+  $("live").hidden = touch || !loaded || !run.live;
   $("app").hidden = touch;
 };
 
@@ -170,7 +170,7 @@ const pick = async (next: Run) => {
   say("動画を読み込んでいます。");
   try {
     const [left, right] = await Promise.all([
-      original.src || load("/tasks/dance/web.mp4", progress(0)),
+      original.src || load(compare.dataset.original!, progress(0)),
       load(`/runs/${next.id}/web.mp4`, progress(1)),
     ]);
     if (asked !== next) return;
@@ -199,7 +199,7 @@ const pick = async (next: Run) => {
 
 const stopLive = () => {
   frame?.remove();
-  frame = app = undefined;
+  frame = draw = undefined;
   describe();
 };
 
@@ -212,13 +212,16 @@ $("live").addEventListener("click", async () => {
   $("live").textContent = "録画に戻す";
   say("コードを準備しています。10秒ほど、画面の操作が止まります。");
   made.after(mine);
-  // 準備ができると、完成品が show を置く
-  for (let i = 0; i < 400 && frame === mine; i++) {
-    const inside = mine.contentWindow as App | null;
-    if (inside?.show) {
-      app = inside;
+  const ask = await import(/* @vite-ignore */ `/runs/${run.id}/live.js`).then(
+    (file) => file.default as Draw,
+    () => undefined,
+  );
+  for (let i = 0; ask && i < 400 && frame === mine; i++) {
+    const [from, to] = run.range;
+    const time = Math.min(Math.max(original.currentTime, from), to);
+    if (mine.contentWindow && ask(mine.contentWindow, time) !== false) {
+      draw = (at) => ask(mine.contentWindow!, at);
       mine.classList.add("ready");
-      if (covers(original.currentTime)) DRAW[run.id]?.(app, original.currentTime);
       return describe();
     }
     await sleep(100);
@@ -282,14 +285,25 @@ for (const button of scenes) {
 original.addEventListener("ended", sync);
 document.addEventListener("visibilitychange", sync);
 
-$("run")?.addEventListener("change", (event) => {
-  const next = runs.find(({ id }) => id === (event.target as HTMLSelectElement).value)!;
+const show = (next: Run) => {
   if (frame) stopLive();
-  compare.style.setProperty("--still", `url(/runs/${next.id}/compare.jpg)`);
-  compare.style.setProperty("--from", String(next.range[0] / Number(seek.max)));
-  compare.style.setProperty("--to", String(next.range[1] / Number(seek.max)));
-  $<HTMLAnchorElement>("app").href = `/runs/${next.id}/app/`;
-  void pick(next);
+  run = next;
+  compare.style.setProperty("--still", `url(/runs/${run.id}/compare.jpg)`);
+  compare.style.setProperty("--from", String(run.range[0]));
+  compare.style.setProperty("--to", String(run.range[1]));
+  $<HTMLAnchorElement>("app").href = `/runs/${run.id}/app/`;
+  const select = document.querySelector<HTMLSelectElement>("#run");
+  if (select) select.value = run.id;
+};
+// 回を選ぶと URL も変わるので、そのまま人に渡せる
+document.querySelector<HTMLSelectElement>("#run")?.addEventListener("change", ({ target }) => {
+  location.replace(`#${(target as HTMLSelectElement).value}`);
+});
+addEventListener("hashchange", () => {
+  const next = named();
+  if (!next || next === run) return;
+  show(next);
+  void pick(run);
 });
 
 $("copy").addEventListener("click", async () => {
@@ -305,6 +319,7 @@ new IntersectionObserver(([entry]) => {
 }).observe(compare.querySelector(".pair")!);
 
 original.requestVideoFrameCallback(tick);
+show(run);
 paint(run.range[0]);
 const saver = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
 if (matchMedia("(prefers-reduced-motion: reduce)").matches || saver) {

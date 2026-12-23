@@ -6,8 +6,15 @@ import { files, page } from "./src/page.ts";
 const TYPES: Record<string, string> = {
   html: "text/html; charset=utf-8",
   js: "text/javascript",
+  mjs: "text/javascript",
+  css: "text/css",
+  json: "application/json",
+  svg: "image/svg+xml",
+  png: "image/png",
+  webp: "image/webp",
   jpg: "image/jpeg",
   mp4: "video/mp4",
+  wasm: "application/wasm",
 };
 
 // ページは README と runs/ から毎回組み立てる。動画と完成品は site/ の外にあるので、書いたまま配る。

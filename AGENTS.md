@@ -15,18 +15,19 @@
    ```
    ffmpeg -i <録画> -vf "scale=1280:720:flags=lanczos,setsar=1" -c:v libx264 -preset veryslow -crf 30 -pix_fmt yuv420p -g 30 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -c:a aac -b:a 128k -map_metadata -1 -movflags +faststart web.mp4
    ```
-7. `runs/<回>/record.json` に書き、README の結果の表に1行足す。`name` は画面に出すモデルの名前、`range` は作った範囲がお題の動画の何秒から何秒までか。1コマずれると見比べられないので、場面の変わり目で合わせる。
+7. `runs/<回>/record.json` に書き、README の結果の表に1行足す。`name` は画面に出すモデルの名前、`range` は作った範囲がお題の動画の何秒から何秒までか。1コマずれると見比べられないので、場面の変わり目で合わせる。使った道具で測れない数字は書かない（表では「—」になる）。完成品に、外から時刻を渡して1コマを描かせられるなら、前の回にならって `live.js` も置く。
 8. `.archives/<回>/` を ZIP にして `~/work/drive/archive/inmu-bench/` に置き、クラウドの大きさが手元と同じか確かめる。
 
 ## サイト
 
-`site/` は README・`tasks/`・`runs/` を読んでページを組み立てる。文や数字は README と `record.json` を直し、`site/` には写さない。`runs/<回>/` を足せば表に載り、`web.mp4` があれば見比べる画面にも出る。
+`site/` は README・`tasks/`・`runs/` を読んでページを組み立てる。文や数字は README と `record.json` を直し、`site/` には写さない。`runs/<回>/` を足せば表に載り、`web.mp4` があれば見比べる画面にも出る。README の節（`## `）は、「置き場所」のほかは書いた順にそのまま載る。
 
+- 最初に映すのは、いちばん新しい回。`record.json` に `status`（参考記録など）を書いた回は、後ろに回る。
+- 1つの回を指す URL は `https://inmu-bench.shigoto.dev/#<回>`。`#` が無いと、新しい回が増えたときに映る物が変わるので、動画の説明などには `#<回>` まで書く。
 - 動かす：`docker compose run --rm --service-ports dev bun run dev` で http://localhost:8798/ を開く。初回は先に `docker compose run --rm dev bun install --frozen-lockfile`。
 - 検査：`docker compose run --rm dev sh -c 'bun run check && bun run test && bun run cf:build:production'`。
 - 公開：`main` への merge で Workers Builds が行う（`inmu-bench-site` → `inmu-bench.shigoto.dev`、本番の workers.dev は閉じている）。`site/` の中で `bun run check && bun run test && bun run cf:build:production`、続けて `node node_modules/cf/bin/cf deploy --prebuilt --mode production --worker inmu-bench-site` を動かす。
-- 完成品を、サイトの中で時刻を指定して動かせる回は、動かし方を `site/src/client.ts` の `DRAW` に足す。
-- 見出しとお題の文の字 `site/src/paint.woff2` には、使う字しか入っていない。字を足すときは Google Fonts の `css2?family=WDXL+Lubrifont+JP+N&text=<使う字>` から取り直す。
+- 見出しとお題の文の字 `site/src/paint.woff2` には、`paint.txt` の字しか入っていない。足りないとテストが落ちるので、`paint.txt` に字を足し、Google Fonts の `css2?family=WDXL+Lubrifont+JP+N&text=<paint.txt の中身>` から取り直す。
 - SNS で共有したときの画像 `site/public/og.jpg`（1200×630）は、11秒の「親指」を並べた物。最初に映す回が変わったら作り直す。
 - 再生まわりを変えたら、iPhone の Safari（シミュレータで足りる）でも2本が揃うか見る。Chrome では起きないずれがある。
 
