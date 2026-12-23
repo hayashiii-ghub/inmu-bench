@@ -1,7 +1,7 @@
 import { createReadStream, readFileSync, statSync } from "node:fs";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { defineConfig, type Plugin } from "vite-plus";
-import { files, page } from "./src/page.ts";
+import { files, page, play } from "./src/page.ts";
 
 const TYPES: Record<string, string> = {
   html: "text/html; charset=utf-8",
@@ -20,7 +20,10 @@ const TYPES: Record<string, string> = {
 // ページは README と runs/ から毎回組み立てる。動画と完成品は site/ の外にあるので、書いたまま配る。
 const bench = (): Plugin => ({
   name: "inmu-bench",
-  transformIndexHtml: { order: "pre", handler: () => page() },
+  transformIndexHtml: {
+    order: "pre",
+    handler: (_, { path }) => (path.endsWith("/play/index.html") ? play() : page()),
+  },
   configureServer(server) {
     server.middlewares.use((request, response, next) => {
       const path = new URL(request.url ?? "/", "http://localhost").pathname.slice(1);
@@ -41,6 +44,9 @@ const bench = (): Plugin => ({
 export default defineConfig({
   // テストはビルド結果と元のファイルを確かめるだけなので、Worker を起動しない。
   plugins: process.env.VITEST ? [] : [bench(), cloudflare()],
+  environments: {
+    client: { build: { rolldownOptions: { input: ["index.html", "play/index.html"] } } },
+  },
   server: { host: "0.0.0.0", port: 8798 },
   fmt: { ignorePatterns: ["public/**"] },
   lint: { options: { typeAware: true, typeCheck: true } },
