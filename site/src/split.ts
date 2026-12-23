@@ -1,0 +1,17 @@
+/** 完成品の曲のコードを、4つの部品（太鼓・低音・伴奏・歌）を別々に返す形に直す。4つを足すと、元の曲と同じ音になる */
+export const split = (source: string): string => {
+  const mix = "  drums(); bass(); stabs(); singers();\n";
+  const end = /  const out = new AudioBuffer[^]*$/;
+  if (!source.includes(mix) || !end.test(source)) throw new Error("曲のコードの作りが違います");
+  return source
+    .replace("window.makeSound", "window.makeParts")
+    .replace(
+      mix,
+      `  const parts = [drums, bass, stabs, singers].map((play) => { L.fill(0); R.fill(0); play(); return [L.slice(), R.slice()]; });
+  L.fill(0); R.fill(0); for (const [l, r] of parts) for (let i = 0; i < N; i++) { L[i] += l[i]; R[i] += r[i]; }\n`,
+    )
+    .replace(
+      end,
+      "  return parts.map((part) => part.map((side) => side.map((v, i) => v * gain[i])));\n};\n",
+    );
+};

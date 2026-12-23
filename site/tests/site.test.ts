@@ -1,7 +1,10 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { expect, test } from "vite-plus/test";
-import { cells, files, page, runs } from "../src/page.ts";
+import { expect, test, vi } from "vite-plus/test";
+import type { Order, Report } from "../src/deck.ts";
+import { cells, files, page, PLAY, play, runs } from "../src/page.ts";
+import { split } from "../src/split.ts";
+import { keepInHall, keepOnRoof, type Spot } from "../src/walk.ts";
 
 const root = resolve(import.meta.dirname, "../..");
 const output = resolve(import.meta.dirname, "../.cloudflare/output/v1/workers/default/assets");
@@ -40,13 +43,14 @@ const missing = (text: string, list: string) => {
 };
 
 test("ページに出る字が、どれも書体に入っている", () => {
-  const client = readFileSync(resolve(root, "site/src/client.ts"), "utf8");
-  const said = client.match(/"[^"\n]*"|`[^`]*`/g)!.join("");
-  expect(missing(page() + said, "letters.txt")).toBe("");
-
-  const painted = page()
-    .match(/(?<=class="paint">).*?(?=<\/)/g)!
+  const said = ["client.ts", "play.ts"]
+    .flatMap((name) =>
+      readFileSync(resolve(root, "site/src", name), "utf8").match(/"[^"\n]*"|`[^`]*`/g),
+    )
     .join("");
+  expect(missing(page() + play() + said, "letters.txt")).toBe("");
+
+  const painted = (page() + play()).match(/(?<=class="paint">).*?(?=<\/)/g)!.join("");
   expect(painted).toContain("この動画");
   expect(missing(painted, "paint.txt")).toBe("");
 });
@@ -69,5 +73,111 @@ test("動画と完成品を書き換えずに配り、ほかの物は配らな�
     .filter((entry) => entry.isFile())
     .map((entry) => resolve(entry.parentPath, entry.name).slice(output.length + 1))
     .filter((path) => !files().has(path) && !path.startsWith("assets/"));
-  expect(extra.sort()).toEqual(["favicon.svg", "index.html", "og.jpg"]);
+  expect(extra.sort()).toEqual(["favicon.svg", "index.html", "og.jpg", "play/index.html"]);
+});
+
+test("4つの部品に分けた曲を足すと、完成品の曲と同じになる", async () => {
+  const source = readFileSync(resolve(root, "runs", PLAY, "app/sound.js"), "utf8");
+  const whole: Float32Array[] = [];
+  const window: Record<string, () => Promise<Float32Array[][]>> = {};
+  const AudioBuffer = class {
+    copyToChannel = (side: Float32Array, i: number) => (whole[i] = side);
+  };
+  const { runInNewContext } = await import("node:vm");
+  for (const code of [source, split(source)])
+    runInNewContext(code, {
+      window,
+      AudioBuffer,
+      setTimeout,
+      DANCE: { BPM: 133 },
+      HALL: { TO: 66.53 },
+    });
+  const [parts] = await Promise.all([window.makeParts!(), window.makeSound!()]);
+  expect(parts).toHaveLength(4);
+  const worst = whole.map((side, s) =>
+    side.reduce((far, value, i) => {
+      const sum = parts.reduce((total, part) => total + part[s]![i]!, 0);
+      return Math.max(far, Math.abs(sum - value));
+    }, 0),
+  );
+  expect(Math.max(...worst)).toBeLessThan(1e-5);
+}, 30_000);
+
+test("レコードは、元の速さなら曲をそのまま鳴らし、手で戻せて、くり返せる", async () => {
+  const rate = 1000;
+  let last: Report = [0, 0, 0, []];
+  const port = {
+    postMessage: (report: Report) => (last = report),
+    onmessage: undefined as unknown as (event: { data: Order }) => void,
+  };
+  vi.stubGlobal("sampleRate", rate);
+  vi.stubGlobal("currentTime", 0);
+  vi.stubGlobal("registerProcessor", () => {});
+  vi.stubGlobal(
+    "AudioWorkletProcessor",
+    class {
+      port = port;
+    },
+  );
+  const { Deck } = await import("../src/deck.ts");
+  const tone = Float32Array.from({ length: 9000 }, (_, i) => Math.sin(i / 20));
+  const none = new Float32Array(9000);
+  const deck = new Deck({
+    processorOptions: { parts: [[tone, tone], ...Array(3).fill([none, none])], end: 9000 },
+  });
+  /** 8回ぶん（1024サンプル）鳴らして、左の音を返す */
+  const run = () => {
+    const heard: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      const out: [Float32Array, Float32Array] = [new Float32Array(128), new Float32Array(128)];
+      deck.process(undefined, [out]);
+      heard.push(...out[0]);
+    }
+    return heard;
+  };
+  const order = (data: Order) => port.onmessage({ data });
+
+  order({ speed: 1 });
+  run();
+  run();
+  const [, from, speed] = last;
+  expect(speed).toBe(1);
+  run().forEach((value, i) => expect(value).toBeCloseTo(Math.sin((from + i) / 20), 3));
+
+  order({ loop: [2000, 2300] });
+  for (let i = 0; i < 6; i++) run();
+  expect(last[1]).toBeGreaterThanOrEqual(2000);
+  expect(last[1]).toBeLessThan(2300);
+
+  order({ loop: null, hold: true });
+  const held = last[1];
+  order({ push: -500 });
+  run();
+  expect(last[1]).toBeCloseTo(held - 500, 0);
+  expect(run().every((value) => Math.abs(value) < 1e-3)).toBe(true);
+
+  order({ hold: false, volumes: [0, 1, 1, 1] });
+  run();
+  expect(Math.max(...run())).toBeLessThan(1e-3);
+});
+
+test("屋上では壁の内側に留まって人を避け、食堂では奥の壁の外を見せない", () => {
+  const crew = [[0, 0.9, -0.5]];
+  for (let i = 0; i < 360; i += 7) {
+    const [x, z] = [Math.cos(i), Math.sin(i)].map((v) => v * (i / 12)) as [number, number];
+    const spot: Spot = { at: [x, 1.5, z], yaw: 0, pitch: 0, lens: 50 };
+    keepOnRoof(spot, crew);
+    keepOnRoof(spot, crew);
+    expect(Math.abs(spot.at[0])).toBeLessThanOrEqual(6.96);
+    expect(spot.at[2]).toBeLessThanOrEqual(8.56);
+    // 奥の角へ向かって、左右の壁が斜めにせばまる
+    expect(spot.at[2]).toBeGreaterThan(-4.08 + Math.abs(spot.at[0]) * 0.57);
+    expect(Math.hypot(spot.at[0], spot.at[2] + 0.5)).toBeGreaterThan(0.59);
+
+    const seat: Spot = { at: [x, 1.5, z], yaw: i - 180, pitch: 0, lens: 40 };
+    keepInHall(seat, 2);
+    const edge = Math.abs(seat.yaw) + (Math.atan(Math.tan(Math.PI / 9) * 2) * 180) / Math.PI;
+    const reach = Math.tan((edge * Math.PI) / 180) * (seat.at[2] + 4.4);
+    expect(reach + Math.sign(-seat.yaw) * seat.at[0]).toBeLessThan(12.01);
+  }
 });

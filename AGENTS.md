@@ -31,6 +31,7 @@
   - 本文と見出し（`gothic.woff2`・`mincho.woff2`）：`site/` の中で `uv run --offline --with fonttools fonts.py <足りない字>`。元の書体は `~/work/projects/shigoto-video/` にあるので、Mac で動かす。
   - ロゴとお題の文（`paint.woff2`）：`paint.txt` に字を足し、Google Fonts の `css2?family=WDXL+Lubrifont+JP+N&text=<paint.txt の中身>` から取り直す。
 - 見た目は、説明の動画に合わせてある。紺の地に白い字、左の元の動画と右のコードを分ける白い縦線、名前の札。
+- 遊ぶページ `/play/` は、`site/src/page.ts` の `PLAY` の回の完成品を、外から1コマずつ描かせて動かす。`app/` には手を入れない。曲は、`sound.js` を読み込むときに、4つの部品を別々に返す形へ直してから鳴らす（`split.ts`）。ほかの回に替えるなら、ここと歩ける範囲（`walk.ts`）を合わせ直す。
 - SNS で共有したときの画像 `site/public/og.jpg`（1200×630）は、7秒の「親指」を並べた物。最初に映す回が変わったら作り直す。
 - 再生まわりを変えたら、iPhone の Safari（シミュレータで足りる）でも2本が揃うか見る。Chrome では起きないずれがある。
 

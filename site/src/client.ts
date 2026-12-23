@@ -151,7 +151,7 @@ const describe = () => {
     );
   $("live").textContent = frame ? "録画に戻す" : "ここでコードを動かす";
   $("live").hidden = touch || !loaded || !run.live;
-  $("app").hidden = touch;
+  $("app").hidden = $("enter").hidden = touch;
 };
 
 /** 選んだ回の動画を読み込み、つまみの指す時刻から始める。読み込みの間に別の回へ移ったら、古い方は捨てる */
