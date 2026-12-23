@@ -19,7 +19,7 @@ test("お題の文が、README・ページ・prompt.txt で同じ", () => {
 });
 
 test("測れなかった数字がある回や、短い回も、表に出せる", () => {
-  const run = { id: "2027-01-01-x", name: "X", range: [0, 34.2] as [number, number] };
+  const run = { id: "2027-01-01-x", name: "X", range: [0, 30] as [number, number] };
   expect(cells({ ...run, hours: 0.12 })).toEqual([
     "[2027-01-01](runs/2027-01-01-x/)",
     "X",
