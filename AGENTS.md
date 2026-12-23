@@ -12,6 +12,7 @@
 4. 会話の記録（Claude Code なら `~/.claude/projects/` の下の `.jsonl`。標準では30日で消える）と中間ファイルを `.archives/<回>/` へ写し、`node measure.mjs <記録.jsonl>` で時間と使用量を出す。
 5. 5.0・7.7・8.3・9.0・11.5・14.2・17.9・20.2・25.4・27.2・31.9・33.6 秒の画面を元の動画と並べた画像を作り、`.archives/<回>/` に置く。
 6. `runs/<回>/record.json` に書き、README の結果の表に1行足す。
+7. `.archives/<回>/` を ZIP にして `~/work/drive/archive/kurabe/` に置き、クラウドの大きさが手元と同じか確かめる。
 
 ## 守ること
 
