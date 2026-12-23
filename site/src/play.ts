@@ -143,15 +143,17 @@ const turn = (on: boolean) => {
   send({ speed: on ? Number(speed.value) : 0 });
   $("play").textContent = on ? "一時停止" : "再生";
 };
+/** くり返している間に飛んだら、くり返す所も一緒に移す。2回に分けて送ると、間で元の所へ引き戻される */
 const jump = (time: number) => {
-  send({ jump: time * RATE });
-  if (loop) repeat(loop[1] - loop[0], (time * RATE) / BEAT);
+  const to = time * RATE;
+  if (loop) repeat(loop[1] - loop[0], to / BEAT, to);
+  else send({ jump: to });
 };
 /** いまの拍から beats 拍をくり返す。0 なら、くり返しをやめる */
-const repeat = (beats: number, near = loop?.[0] ?? beatNow()) => {
+const repeat = (beats: number, near = loop?.[0] ?? beatNow(), to?: number) => {
   const from = Math.min(Math.round(near), LAP - beats);
   loop = beats ? [from, from + beats] : null;
-  send({ loop: loop && [loop[0] * BEAT, loop[1] * BEAT] });
+  send({ loop: loop && [loop[0] * BEAT, loop[1] * BEAT], jump: to });
   for (const button of loops)
     button.setAttribute("aria-pressed", String(Number(button.dataset.beats) === beats));
   desk.style.setProperty("--again", String((from * BEAT) / RATE));
@@ -297,8 +299,13 @@ const prepare = async () => {
   sounds = await app.makeParts();
 };
 
-start.addEventListener("click", async () => {
-  if (context) return;
+const fail = (error: unknown) => {
+  console.error(error);
+  start.disabled = true;
+  say("このブラウザでは、コードを動かせませんでした。");
+  if (!guide.open) guide.showModal();
+};
+const begin = async () => {
   context = new AudioContext({ sampleRate: RATE });
   await context.audioWorklet.addModule(deckUrl);
   node = new AudioWorkletNode(context, "deck", {
@@ -312,6 +319,9 @@ start.addEventListener("click", async () => {
   say("");
   turn(true);
   requestAnimationFrame(tick);
+};
+start.addEventListener("click", () => {
+  if (!context) begin().catch(fail);
 });
 guide.addEventListener("cancel", (event) => {
   if (!context) event.preventDefault();
@@ -323,15 +333,9 @@ if (matchMedia("(pointer: coarse)").matches) {
   start.hidden = true;
   say("スマホでは重くて動かせません。パソコンで開いてください。");
 } else {
-  prepare().then(
-    () => {
-      say("音が出ます。");
-      start.disabled = false;
-      start.focus();
-    },
-    (error: Error) => {
-      console.error(error);
-      say("このブラウザでは、コードを動かせませんでした。");
-    },
-  );
+  prepare().then(() => {
+    say("音が出ます。");
+    start.disabled = false;
+    start.focus();
+  }, fail);
 }
