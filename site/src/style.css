@@ -116,6 +116,7 @@ button[aria-pressed="true"] {
   #play:hover,
   .actions > :hover,
   button[aria-pressed="true"]:hover {
+    border-color: var(--sub);
     background: var(--sub);
   }
 }
@@ -248,6 +249,8 @@ figure + figure .screen {
   display: grid;
   place-content: center;
   background: var(--dark);
+  /* 大きさが半端なとき、下の動画が縁からのぞかないようにする */
+  box-shadow: 0 0 0 1px var(--dark);
   color: var(--sub);
 }
 

@@ -27,7 +27,10 @@
 - 動かす：`docker compose run --rm --service-ports dev bun run dev` で http://localhost:8798/ を開く。初回は先に `docker compose run --rm dev bun install --frozen-lockfile`。
 - 検査：`docker compose run --rm dev sh -c 'bun run check && bun run test && bun run cf:build:production'`。
 - 公開：`main` への merge で Workers Builds が行う（`inmu-bench-site` → `inmu-bench.shigoto.dev`、本番の workers.dev は閉じている）。`site/` の中で `bun run check && bun run test && bun run cf:build:production`、続けて `node node_modules/cf/bin/cf deploy --prebuilt --mode production --worker inmu-bench-site` を動かす。
-- 見出しとお題の文の字 `site/src/paint.woff2` には、`paint.txt` の字しか入っていない。足りないとテストが落ちるので、`paint.txt` に字を足し、Google Fonts の `css2?family=WDXL+Lubrifont+JP+N&text=<paint.txt の中身>` から取り直す。
+- 書体のファイルには、ページに出る字しか入っていない。README に新しい字が増えるとテストが落ちるので、足りない字を足して作り直す。
+  - 本文と見出し（`gothic.woff2`・`mincho.woff2`）：`site/` の中で `uv run --offline --with fonttools fonts.py <足りない字>`。元の書体は `~/work/projects/shigoto-video/` にあるので、Mac で動かす。
+  - ロゴとお題の文（`paint.woff2`）：`paint.txt` に字を足し、Google Fonts の `css2?family=WDXL+Lubrifont+JP+N&text=<paint.txt の中身>` から取り直す。
+- 見た目は、説明の動画に合わせてある。紺の地に白い字、左の元の動画と右のコードを分ける白い縦線、名前の札。
 - SNS で共有したときの画像 `site/public/og.jpg`（1200×630）は、7秒の「親指」を並べた物。最初に映す回が変わったら作り直す。
 - 再生まわりを変えたら、iPhone の Safari（シミュレータで足りる）でも2本が揃うか見る。Chrome では起きないずれがある。
 
