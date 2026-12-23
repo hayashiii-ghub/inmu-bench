@@ -5,6 +5,8 @@ import { marked } from "marked";
 
 // コマンドはどれも site/ で動かす（compose.yaml の working_dir）
 const ROOT = resolve("..");
+/** 目に見える名前。リポジトリとアドレスは inmu-bench のままにする */
+const NAME = "INMU BENCH";
 const REPOSITORY = "https://github.com/hayashiii-ghub/inmu-bench";
 const SITE = "https://inmu-bench.shigoto.dev/";
 const read = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
@@ -193,11 +195,11 @@ export const page = (): string => {
   return `<!doctype html>
 <html lang="ja">
   <head>
-    ${head("inmu-bench", lead, "", `<script type="module" src="/src/client.ts"></script>`)}
+    ${head(NAME, lead, "", `<script type="module" src="/src/client.ts"></script>`)}
   </head>
   <body>
     <header>
-      <h1 class="paint">inmu-bench</h1>
+      <h1 class="paint">${NAME}</h1>
       <a href="${REPOSITORY}">GitHub</a>
     </header>
     <main>
@@ -271,7 +273,7 @@ export const play = (): string => {
 <html lang="ja">
   <head>
     ${head(
-      "中に入って遊ぶ - inmu-bench",
+      `中に入って遊ぶ - ${NAME}`,
       lead,
       "play/",
       `<link rel="stylesheet" href="/src/play.css" />
@@ -280,7 +282,7 @@ export const play = (): string => {
   </head>
   <body>
     <main id="world" data-app="/runs/${PLAY}/app/">
-      <a class="logo paint" href="/">inmu-bench</a>
+      <a class="logo paint" href="/">${NAME}</a>
       <div class="corner">
         <button type="button" id="film" aria-pressed="false">動画のカメラ</button>
         <button type="button" id="help">操作</button>
