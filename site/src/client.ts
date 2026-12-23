@@ -33,11 +33,12 @@ let playing = false;
 let started = false; // 一度でも再生できたか
 let held = false; // つまみを動かしている間
 let shown = true; // 画面の中に見えている間
-let lead = 0; // 作った方を何秒先から始めるか。負なら、元の動画の方を先から始める
-let tries = 0;
+let tries = 0; // ずれを直すために、続けて始め直した回数
 let settled = 0; // 動き出しが落ち着く時刻。ずれは、ここを過ぎてから測る
 let turn = 0;
 let loud: HTMLVideoElement | undefined;
+/** 作った方を何秒先から始めるか。負なら、元の動画の方を先から始める。遅れるのは音を出す方なので、どちらの音を出すかごとに覚える */
+const leads = new Map<typeof loud, number>();
 let frame: HTMLIFrameElement | undefined;
 let draw: ((time: number) => unknown) | undefined;
 
@@ -63,7 +64,7 @@ const jump = async (time: number, again = false) => {
   if (!loaded) return pick(run);
   if (!again) tries = 0;
   const mine = ++turn;
-  const early = active() && covers(time) ? lead : 0;
+  const early = active() && covers(time) ? (leads.get(loud) ?? 0) : 0;
   const both = [original, made];
   for (const video of both) video.pause();
   const done = both.map(
@@ -86,9 +87,10 @@ const jump = async (time: number, again = false) => {
 
 const label = () => ($("play").textContent = loaded && playing ? "一時停止" : "再生");
 
-/** いまの状態に合わせて、2本を動かすか止める。終わっていたら、この回が作った所の頭へ戻る */
+/** いまの状態に合わせて、2本を動かすか止める。終わっていたら、この回が作った所の頭へ戻る。音を切り替えたときや、見えないタブから戻ったときは、動いたまま片方だけ遅れるので、ずれも測り直す */
 const sync = () => {
   label();
+  tries = 0;
   settled = performance.now() + 500;
   if (active()) {
     if (original.paused) void jump(original.ended ? run.range[0] : original.currentTime);
@@ -98,15 +100,15 @@ const sync = () => {
   }
 };
 
-/** 音を出す方は動き出しが遅れる。遅れは毎回ほぼ同じなので、測った分だけもう片方を待たせて始め直す。再生の速さを変えて寄せると、iPhone の Safari は変えるたびに0.1秒止まる */
+/** ずれたら、2本を始め直す。1回目のずれは、音の出口を開くのにかかった時間などで、次には起きない。始め直しても残る遅れだけを覚え、その分もう片方を待たせる。再生の速さを変えて寄せると、iPhone の Safari は変えるたびに0.1秒止まる */
 const align = () => {
   const time = original.currentTime;
   if (!covers(time)) return made.pause();
   if (made.ended || tries > 2) return;
   if (!made.paused) {
     const late = time - run.range[0] - made.currentTime;
-    if (performance.now() < settled || Math.abs(late) < 0.07) return;
-    lead += late;
+    if (performance.now() < settled || Math.abs(late) < 0.05) return;
+    if (tries) leads.set(loud, (leads.get(loud) ?? 0) + late);
   }
   tries++;
   void jump(time, true);
