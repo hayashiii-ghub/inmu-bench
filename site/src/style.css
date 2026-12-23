@@ -1,0 +1,517 @@
+/* お題の動画の屋上がそのまま下地。曇り空、手すり、立ち上がり、緑の床に白いペンキ。押せる物だけが、真ん中の人の青い上着 */
+@font-face {
+  /* WDXL Lubrifont JP N から、見出しとお題の文に使う字だけを取り出した物（paint-OFL.txt） */
+  font-family: Paint;
+  src: url("./paint.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  --sky: #cdccd4;
+  --rail: #a89a8d;
+  --cope: #e6e4e2;
+  --wall: #4a5562;
+  --floor: #749a8b;
+  --suit: #123f97;
+  --ink: #10201b;
+  --edge: clamp(16px, 4vw, 56px);
+  --post: 68px;
+  --bar: 3px;
+  --skip: 1;
+  --grip: 16px;
+  /* iPhone の Safari は、画面の上端もこの色で塗る */
+  background: var(--sky);
+  color: var(--ink);
+  font:
+    16px/1.9 "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN",
+    "Noto Sans JP",
+    "BIZ UDPGothic",
+    Meiryo,
+    sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+p,
+figure,
+blockquote {
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.25em;
+}
+:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px var(--suit);
+}
+
+/* 路面のペンキの字。縦に伸ばすと行の高さが狂うので、大きく組んでから横に縮める */
+.paint {
+  width: 150%;
+  transform: scaleX(0.6667);
+  transform-origin: 0 0;
+  font-family: Paint, sans-serif;
+  font-weight: 400;
+  line-height: 1.04;
+}
+
+button,
+.button {
+  display: inline-block;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--suit);
+  /* 上着の縁の、少し内側を走る白い縁取り */
+  box-shadow:
+    inset 0 0 0 4px var(--suit),
+    inset 0 0 0 5.5px #fff;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 44px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+button:hover,
+.button:hover {
+  background: #0b2f78;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: 10px var(--edge) 0;
+  background: var(--sky);
+}
+h1 {
+  color: var(--suit);
+  font-size: 52px;
+}
+
+/* 見比べる */
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--sky);
+}
+/* 片方の見出しだけが折り返しても、2つの画面の高さを揃える */
+figure {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+}
+figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 6px var(--edge);
+  line-height: 1.5;
+}
+figcaption b {
+  margin-right: 0.5em;
+  font-size: 18px;
+}
+select {
+  max-width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-bottom: 3px solid var(--suit);
+  background: none;
+  color: var(--suit);
+  font: inherit;
+}
+.screen {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  /* 動画が届くまでは、README に載せている見比べの画像の1場面目を見せる */
+  background: var(--still) 0 0 / 400% 200%;
+  cursor: pointer;
+}
+figure + figure .screen {
+  background-position: 0 100%;
+}
+.screen video,
+.screen iframe {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: cover;
+}
+.screen iframe {
+  opacity: 0;
+}
+.screen iframe.ready {
+  opacity: 1;
+}
+#missing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: var(--sky);
+}
+
+/* 手すりが再生位置のつまみ。縦棒1本が曲の1拍（スマホでは2拍）、太い柱が場面の変わり目。この回が作っていない所には柵が無い */
+.rail {
+  position: relative;
+  container-type: inline-size;
+  height: var(--post);
+  overflow-x: clip;
+  border-top: 9px solid var(--rail);
+  background: var(--sky);
+}
+.bars {
+  --beat: calc(100cqw * 60 / 133 / 34.2 * var(--skip));
+  position: absolute;
+  inset: 0;
+  color: var(--rail);
+  background:
+    linear-gradient(currentcolor, currentcolor) 0 calc(100% - 7px) / 100% 5px no-repeat,
+    linear-gradient(90deg, currentcolor var(--bar), transparent 0) calc(100cqw * 4.189 / 34.2) 0 /
+      var(--beat) calc(100% - 7px) repeat-x;
+  clip-path: inset(0 calc(100% - var(--to) * 100%) 0 calc(var(--from) * 100%));
+}
+.bars.done {
+  color: var(--suit);
+  clip-path: inset(0 calc(100% - min(var(--at), var(--to)) * 100%) 0 calc(var(--from) * 100%));
+}
+.rail i {
+  position: absolute;
+  inset-block: 0;
+  width: calc(var(--bar) * 2.6);
+  background: var(--rail);
+}
+#seek {
+  /* 指では16pxをつまめないので、見た目はそのままで、つかめる幅だけを広げる */
+  --thumb:
+    linear-gradient(var(--suit) 0 0) 50% / 7px calc(100% - 9px) no-repeat,
+    linear-gradient(#fff 0 0) 50% / 10px calc(100% - 6px) no-repeat,
+    linear-gradient(var(--suit) 0 0) 50% / 16px 100% no-repeat;
+  position: absolute;
+  inset: -9px calc(var(--grip) / -2) 0;
+  width: calc(100% + var(--grip));
+  height: calc(100% + 9px);
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+#seek::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--grip);
+  height: var(--post);
+  border: 0;
+  border-radius: 0;
+  background: var(--thumb);
+  box-shadow: none;
+}
+#seek::-moz-range-thumb {
+  width: var(--grip);
+  height: var(--post);
+  border: 0;
+  border-radius: 0;
+  background: var(--thumb);
+}
+@media (pointer: coarse) {
+  :root {
+    --grip: 44px;
+  }
+}
+.wall {
+  border-top: 12px solid var(--cope);
+  background: var(--wall);
+  color: #fff;
+}
+.scenes {
+  position: relative;
+  height: 40px;
+}
+.scenes button {
+  position: absolute;
+  min-height: 40px;
+  padding: 0 0 0 8px;
+  background: none;
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 40px;
+}
+.scenes button[aria-current="true"] {
+  font-weight: 700;
+  text-decoration: underline 3px;
+  text-underline-offset: 6px;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 8px var(--edge) 16px;
+}
+#play {
+  min-width: 112px;
+}
+#now {
+  min-width: 11em;
+  font-variant-numeric: tabular-nums;
+}
+#source {
+  margin-left: auto;
+}
+
+/* 縦長の画面では上下に並べる。場面の名前は柱に合わせきれないので、横に送る列にする */
+@media (max-width: 1100px) {
+  .scenes {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    padding-inline: calc(var(--edge) - 8px);
+    scrollbar-width: none;
+  }
+  .scenes button {
+    position: static;
+    padding-right: 8px;
+  }
+  figcaption {
+    min-height: 54px;
+    padding-block: 5px;
+  }
+  figcaption p {
+    line-height: 1.35;
+  }
+  figcaption b {
+    display: block;
+    font-size: 16px;
+  }
+  figcaption small,
+  figcaption a {
+    font-size: 13px;
+  }
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  :root {
+    --post: 46px;
+    --bar: 2px;
+    --skip: 2;
+  }
+  h1 {
+    font-size: 40px;
+  }
+  .pair {
+    grid-template-columns: 1fr;
+  }
+  #source {
+    margin-left: 0;
+  }
+}
+
+/* 床。中央の線を、上の2つの画面の境目に揃える */
+.floor {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow-x: clip;
+  background: var(--floor);
+}
+.floor > * {
+  grid-column: 1 / -1;
+  padding: 40px var(--edge) 56px;
+}
+.floor section {
+  border-top: 10px solid #fff;
+}
+.floor #rules {
+  grid-column: 1;
+}
+.floor #steps {
+  grid-column: 2;
+  border-left: 10px solid #fff;
+}
+#task,
+#results,
+#terms {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 calc(var(--edge) * 2);
+}
+#task > :is(h2, blockquote),
+#results > * {
+  grid-column: 1 / -1;
+}
+#results > div {
+  columns: 2;
+  column-gap: calc(var(--edge) * 2);
+}
+.lead {
+  max-width: 34em;
+  font-size: 20px;
+}
+h2 {
+  margin-bottom: 20px;
+  color: #fff;
+  font-size: 92px;
+  white-space: nowrap;
+}
+blockquote {
+  margin-block: 4px 28px;
+  color: #fff;
+  /* PC は2行、縦長の画面は4行で、幅いっぱいになる大きさ */
+  font-size: min(11.4vw, 220px);
+  word-break: keep-all;
+}
+ol + p {
+  margin-top: 1.4em;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  position: relative;
+  margin-block: 0.5em;
+  padding-left: 1.5em;
+}
+li::before {
+  content: "";
+  position: absolute;
+  top: 0.62em;
+  left: 0;
+  width: 0.7em;
+  height: 0.7em;
+  background: #fff;
+}
+ol {
+  counter-reset: step;
+}
+ol li {
+  margin-block: 0 0.9em;
+  padding-left: 2.6em;
+}
+ol li::before {
+  counter-increment: step;
+  content: counter(step);
+  top: 0;
+  width: auto;
+  height: auto;
+  background: none;
+  color: #fff;
+  font:
+    40px/1 Paint,
+    sans-serif;
+}
+table {
+  margin-bottom: 28px;
+  border-collapse: collapse;
+}
+th,
+td {
+  white-space: nowrap;
+  padding: 10px 16px 10px 0;
+  border-bottom: 5px solid #fff;
+  text-align: left;
+}
+/* ペンキの字は 7 と 1 が見分けにくいので、数字には使わない */
+td + td + td {
+  color: #fff;
+  font-size: 24px;
+  font-weight: 700;
+}
+code {
+  font: inherit;
+}
+
+@media (max-width: 1100px) {
+  td + td + td {
+    font-size: 20px;
+  }
+}
+@media (max-width: 1000px) {
+  .floor > *,
+  .floor #rules,
+  .floor #steps {
+    grid-column: 1 / -1;
+    padding-block: 28px 40px;
+    border-left: 0;
+  }
+  #task,
+  #results,
+  #terms {
+    display: block;
+  }
+  #results > div {
+    columns: 1;
+  }
+  .lead {
+    font-size: 17px;
+  }
+  h2 {
+    font-size: 76px;
+  }
+  .actions {
+    margin-block: 12px 20px;
+  }
+  /* 表は、1回分を縦に積む */
+  table,
+  tbody,
+  tr,
+  td {
+    display: block;
+  }
+  thead {
+    display: none;
+  }
+  tr {
+    padding-block: 12px;
+    border-block: 5px solid #fff;
+  }
+  tr + tr {
+    border-top: 0;
+  }
+  td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 4px 0;
+    border: 0;
+  }
+  td::before {
+    content: attr(data-title);
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 400;
+  }
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  blockquote {
+    font-size: 20.2vw;
+  }
+}
