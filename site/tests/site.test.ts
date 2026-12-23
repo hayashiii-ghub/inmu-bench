@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "vite-plus/test";
 import { cells, files, page, runs } from "../src/page.ts";
@@ -18,6 +18,28 @@ test("お題の文が、README・ページ・prompt.txt で同じ", () => {
   expect(page()).toContain(`data-text="${prompt}"`);
 });
 
+test("測れなかった数字がある回や、短い回も、表に出せる", () => {
+  const run = { id: "2027-01-01-x", name: "X", range: [0, 34.2] as [number, number] };
+  expect(cells({ ...run, hours: 0.12 })).toEqual([
+    "[2027-01-01](runs/2027-01-01-x/)",
+    "X",
+    "8分",
+    "—",
+    "—",
+    "—",
+  ]);
+  expect(cells({ ...run, hours: 1, tokens: { output: 8200 } })[3]).toBe("8,200トークン");
+});
+
+test("ペンキの字で書く文が、書体に入っている字だけでできている", () => {
+  const letters = readFileSync(resolve(root, "site/src/paint.txt"), "utf8");
+  const painted = [...page().matchAll(/class="paint">(.*?)<\/(?:h1|h2|blockquote)>/g)]
+    .map(([, text]) => text!.replaceAll("<wbr>", ""))
+    .join("");
+  expect(painted).toContain("お題");
+  expect(painted.split("").filter((letter) => !letters.includes(letter))).toEqual([]);
+});
+
 test("見比べる回には、作った範囲とモデルの名前がある", () => {
   for (const { id, name, range } of runs()) {
     if (!existsSync(resolve(root, `runs/${id}/web.mp4`))) continue;
@@ -28,6 +50,8 @@ test("見比べる回には、作った範囲とモデルの名前がある", ()
 
 test("動画と完成品を書き換えずに配り、ほかの物は配らない", () => {
   for (const [path, source] of files()) {
+    // Cloudflare に置けるのは、1つ 25MiB まで
+    expect(statSync(source).size, path).toBeLessThanOrEqual(25 * 1024 ** 2);
     expect(readFileSync(resolve(output, path)).equals(readFileSync(source)), path).toBe(true);
   }
   const extra = readdirSync(output, { recursive: true, withFileTypes: true })
