@@ -37,9 +37,9 @@
   --gap: 3px;
   --skip: 1;
   --grip: 16px;
-  /* 見比べる画面の段の数と、画面のほかに、再生ボタンまでに要る高さ。見出しやつまみの高さを変えたら、ここも直す */
+  /* 見比べる画面の段の数と、画面のほかに、再生ボタンまでに要る高さ（スマホでは2つ目の画面まで）。見出しやつまみの高さを変えたら、ここも直す */
   --rows: 1;
-  --rest: 300px;
+  --rest: 344px;
   color-scheme: dark;
   /* iPhone の Safari は、画面の上端もこの色で塗る */
   background: var(--deep);
@@ -58,10 +58,16 @@
 body,
 h1,
 h2,
+h3,
 p,
 figure,
 blockquote {
   margin: 0;
+}
+h2,
+h3 {
+  font: 900 34px/1.3 var(--mincho);
+  white-space: nowrap;
 }
 body {
   background: var(--divider);
@@ -83,7 +89,7 @@ a {
   line-height: 1.1;
 }
 
-/* 押せる物。主な物と、選んである物は、白い地に紺の字。ほかは枠だけ */
+/* 押せる物。いま押してほしい1つ（.main）と、選んである物は、白い地に紺の字。ほかは枠だけ */
 button,
 .button {
   display: inline-block;
@@ -101,9 +107,9 @@ button,
   white-space: nowrap;
   cursor: pointer;
 }
-#play,
-.actions > *,
-button[aria-pressed="true"] {
+.main,
+#desk #play,
+[aria-pressed="true"]:not(.sound) {
   border-color: #fff;
   background: #fff;
   color: var(--deep);
@@ -113,23 +119,34 @@ button[aria-pressed="true"] {
   .button:hover {
     border-color: var(--sub);
   }
-  #play:hover,
-  .actions > :hover,
-  button[aria-pressed="true"]:hover {
+  .main:hover,
+  #desk #play:hover,
+  [aria-pressed="true"]:not(.sound):hover {
     border-color: var(--sub);
     background: var(--sub);
   }
 }
 
+/* 線の左が名前、右が説明。共有用の画像と同じ並び */
 header {
-  display: flex;
+  display: grid;
+  grid-template-columns: 50% 1fr auto;
   align-items: center;
-  justify-content: space-between;
-  height: 64px;
-  padding: 8px var(--edge) 0;
+  height: 76px;
 }
-h1 {
+header h1 {
+  padding-left: var(--edge);
   font-size: 44px;
+}
+header p {
+  padding-left: 20px;
+  /* 「見せて、」で折り返した2行に収まる大きさ */
+  font-size: min((46vw - 99px) / 24.5, 18px);
+  font-weight: 700;
+  line-height: 1.45;
+}
+header a {
+  margin-inline: 24px var(--edge);
 }
 
 /* 見比べる */
@@ -137,6 +154,8 @@ h1 {
   position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* 下に通っている線を隠す。二重に描くと、線の縁がここだけ明るくなる */
+  background: var(--deep);
 }
 .pair::after {
   content: "";
@@ -151,33 +170,31 @@ figure {
   grid-row: span 2;
   grid-template: subgrid / minmax(0, 1fr);
 }
-/* 名前の札は、線のすぐ両わきに付ける */
+/* どちらを見ればいいかは、線のすぐ両わきの大きい字で伝える */
 figcaption {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 60px;
-  padding: 6px var(--edge) 6px 20px;
+  gap: 6px 16px;
+  min-height: 92px;
+  padding-inline: 20px var(--edge);
   line-height: 1.5;
 }
-figcaption p {
-  display: flex;
-  align-items: center;
-  gap: 0 10px;
-  min-width: 0;
-}
-figure:first-child :is(figcaption, p) {
-  flex-direction: row-reverse;
-}
 figure:first-child figcaption {
+  flex-direction: row-reverse;
   padding-inline: var(--edge) 20px;
+}
+figcaption h2 {
+  font-size: min(8vw - 55px, 76px);
+}
+figcaption small {
+  color: var(--sub);
+  font-size: 14px;
 }
 /* 名前の長いモデルが来ても、折り返さず、はみ出さない */
 figcaption :is(b, select) {
   overflow: hidden;
   min-width: 0;
-  padding: 6px 14px 7px;
+  padding: 5px 12px 6px;
   border: 0;
   border-radius: 0;
   background: var(--suit);
@@ -187,7 +204,7 @@ figcaption :is(b, select) {
     inset 0 0 0 4px #fff;
   color: #fff;
   font: inherit;
-  font-size: clamp(16px, 1.45vw, 18px);
+  font-size: 15px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -195,21 +212,20 @@ figcaption :is(b, select) {
 /* 回が増えると、札で選べるようになる。透明な枠で、指の届く高さまで広げる */
 figcaption select {
   margin: -8px;
-  padding-right: 34px;
+  padding-right: 30px;
   border: 8px solid #0000;
   appearance: none;
   background: conic-gradient(from -45deg at bottom, #fff 90deg, #0000 0) right 14px center / 12px
     6px no-repeat padding-box var(--suit);
   cursor: pointer;
 }
-figcaption :is(small, a) {
-  flex: none;
-  color: var(--sub);
-  font-size: 14px;
-}
 .sound {
   flex: none;
+  margin-left: auto;
   padding-inline: 14px;
+}
+figure:first-child .sound {
+  margin-inline: 0 auto;
 }
 .screen {
   position: relative;
@@ -364,6 +380,11 @@ figure + figure .screen {
   color: var(--deep);
   font-weight: 700;
 }
+/* 見比べる所では、白い物を、いま押してほしいボタンだけにする */
+#compare .scenes button[aria-current="true"] {
+  background-image: linear-gradient(var(--suit) 0 0);
+  color: #fff;
+}
 .controls {
   display: flex;
   flex-wrap: wrap;
@@ -374,47 +395,47 @@ figure + figure .screen {
 #play {
   min-width: 112px;
 }
-#now {
-  min-width: 9em;
-  font-weight: 700;
-}
 #source {
-  margin-left: auto;
+  flex: 1;
   color: var(--sub);
+  text-align: right;
+}
+#now:empty {
+  display: none;
 }
 
-/* 狭い画面では、札の下に説明を置く。場面の名前は、変わり目の線に合わせきれないので、横に送る列にする */
-@media (max-width: 1100px) {
+/* 狭い画面では、大きい字の下に、曲やモデルの名前を置く */
+@media (max-width: 1240px) {
   figcaption {
-    padding-block: 4px;
-  }
-  figcaption p {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template: "word sound" auto "who sound" auto / minmax(0, 1fr) auto;
+    align-content: center;
+    row-gap: 4px;
     justify-items: start;
-    line-height: 1.35;
   }
-  figure:first-child p {
+  figure:first-child figcaption {
+    grid-template: "sound word" auto "sound who" auto / auto minmax(0, 1fr);
     justify-items: end;
   }
-  figcaption :is(b, select),
-  figure:first-child small {
-    grid-column: 1 / -1;
-  }
-  figcaption :is(b, select) {
-    max-width: 100%;
-    padding-block: 4px 5px;
-    /* iPhone の Safari は、字が16pxより小さい欄を押すと、画面を拡大する */
-    font-size: 16px;
+  figcaption h2 {
+    grid-area: word;
+    font-size: 40px;
     line-height: 1.2;
   }
-  figcaption b {
-    padding-inline: 9px;
+  figcaption :is(small, b, select) {
+    grid-area: who;
+    max-width: 100%;
   }
-  figcaption :is(small, a) {
-    font-size: 12px;
-    text-underline-offset: 0.15em;
+  figcaption select {
+    /* iPhone の Safari は、字が16pxより小さい欄を押すと、画面を拡大する */
+    font-size: 16px;
   }
+  .sound {
+    grid-area: sound;
+  }
+}
+/* 場面の名前は、変わり目の線に合わせきれないので、横に送る列にする */
+@media (max-width: 1100px) {
   .rail i {
     inset-block: 6px;
     width: 4px;
@@ -438,21 +459,36 @@ figure + figure .screen {
     --band: 28px;
   }
   header {
-    height: 40px;
-    padding-top: 4px;
+    height: 56px;
   }
-  h1 {
+  header h1 {
     font-size: 30px;
   }
   figcaption {
-    min-height: 50px;
-    padding-block: 0;
+    gap: 3px 10px;
+    min-height: 70px;
+    padding-bottom: 3px;
+  }
+  figcaption h2 {
+    font-size: 30px;
+    line-height: 1.15;
+  }
+  figcaption small {
+    font-size: 12px;
+  }
+  figcaption :is(b, select) {
+    padding-block: 2px 3px;
+    line-height: 1.3;
+  }
+  figcaption b {
+    padding-inline: 9px;
+    font-size: 13px;
   }
   .sound {
-    min-height: 36px;
+    min-height: 40px;
     padding-inline: 12px;
     font-size: 14px;
-    line-height: 32px;
+    line-height: 36px;
   }
 }
 /* 縦に持ったスマホでは、2つの画面を上下に並べ、白い線をその間に横に通す。再生ボタンは、場面の名前より先に出す */
@@ -462,7 +498,16 @@ figure + figure .screen {
     --gap: 2px;
     --skip: 2;
     --rows: 2;
-    --rest: 240px;
+    --rest: 224px;
+  }
+  header {
+    grid-template: 36px auto / 1fr auto;
+    height: auto;
+  }
+  header p {
+    grid-area: 2 / 1 / auto / -1;
+    padding-inline: var(--edge);
+    font-size: min(3.72vw, 15px);
   }
   .pair {
     grid-template-columns: minmax(0, 1fr);
@@ -471,11 +516,9 @@ figure + figure .screen {
     border-top: 4px solid #fff;
   }
   .pair figure figcaption {
-    padding-inline: var(--edge);
-  }
-  figure:first-child :is(figcaption, p) {
-    flex-direction: row;
+    grid-template: "word sound" auto "who sound" auto / minmax(0, 1fr) auto;
     justify-items: start;
+    padding-inline: var(--edge);
   }
   .pair .screen {
     justify-self: center;
@@ -485,7 +528,7 @@ figure + figure .screen {
     flex-wrap: wrap;
     align-items: center;
     column-gap: 16px;
-    padding: 5px var(--edge) 16px;
+    padding: 5px var(--edge) 8px;
   }
   .controls {
     display: contents;
@@ -495,11 +538,6 @@ figure + figure .screen {
     flex: 0 0 calc(100% + var(--edge) * 2);
     margin-inline: calc(var(--edge) * -1);
   }
-  #source {
-    order: 1;
-    margin-left: 0;
-    font-size: 15px;
-  }
 }
 /* 横に持ったスマホでは、縮めても収まらない */
 @media (max-height: 500px) {
@@ -508,65 +546,112 @@ figure + figure .screen {
   }
 }
 
-/* 説明。中央の線が、上の2つの画面の境目から続く */
-.floor {
+/* 2つの入口。線の左が動画、右が遊ぶページ。絵ごと押せる */
+.doors {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  overflow-x: clip;
 }
-.floor > * {
-  grid-column: 1 / -1;
+.doors a {
+  padding: 32px var(--edge) 56px;
+  text-decoration: none;
+}
+.doors img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.doors h2 {
+  margin-top: 18px;
+  font-size: clamp(36px, 2.9vw, 48px);
+}
+.doors p {
+  /* Safari は言葉の途中で折り返すので、<wbr> を入れた所でだけ折り返す */
+  word-break: keep-all;
+}
+.doors [href] h2 {
+  text-decoration: underline 2px;
+  text-underline-offset: 0.22em;
+}
+
+/* 結果と試し方。中央の線が、上の2つの画面の境目から続く */
+#compare ~ section {
   padding: 40px var(--edge) 56px;
 }
-/* 前書きは線の左右に1文ずつ、README の節は左に見出し、右に文を置く。短いルールと試し方は、2つで1段にする */
-.floor section,
-.lead {
+/* 1文字だけの行を作らず、言葉の切れ目で折り返す */
+#compare ~ *,
+footer {
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+/* 数字は、動画の「使った量の明細」と同じ、下の端がぎざぎざの白い紙に書く */
+table {
+  /* 欄の幅で割り切れる刻みにして、点線の継ぎ目を出さない */
+  --dash: linear-gradient(90deg, #0000 20%, var(--deep) 0 80%, #0000 0) 0 0 / 14px 3px round
+    no-repeat;
+  width: 100%;
+  margin-block: 14px 0;
+  border-spacing: 0;
+  padding: 22px 2.8vw 36px;
+  background: #fff;
+  color: var(--deep);
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 0 0 / 22px 100%
+    round no-repeat;
+}
+th,
+td {
+  padding: 8px 16px 8px 0;
+  text-align: left;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+tbody :is(th, td) {
+  padding-block: 14px 4px;
+  background: var(--dash);
+}
+/* 名前の長いモデルが来ても、表が横にはみ出さないようにする */
+tbody th {
+  font-size: 20px;
+  line-height: 1.5;
+  white-space: normal;
+}
+th small {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+}
+th small a {
+  margin-left: 14px;
+}
+td {
+  font: 900 min(2.4vw, 34px) / 1.3 var(--mincho);
+}
+table ~ p {
+  padding-top: 16px;
+}
+/* 紙と、その下の一言は線をまたぐので、中央の線を切る */
+#結果 > div {
+  background: var(--deep);
+}
+#試す {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0 calc(var(--edge) * 2);
 }
-.floor #ルール {
-  display: block;
+#試す > * {
   grid-column: 1;
 }
-.floor #試し方 {
-  display: block;
-  grid-column: 2;
+#試す > div {
+  grid-area: 3 / 2;
 }
-#お題 > :is(h2, blockquote),
-#結果 > * {
-  grid-column: 1 / -1;
-}
-#結果 > div {
-  columns: 2;
-  column-gap: calc(var(--edge) * 2);
-}
-.lead {
-  font-size: 22px;
-  font-weight: 700;
-  word-break: auto-phrase;
-}
-h2 {
-  margin-bottom: 20px;
-  font: 900 64px/1.3 var(--mincho);
-  white-space: nowrap;
-}
-/* お題の文の間は、中央の線を切る */
 blockquote {
-  margin-block: 4px 28px;
-  background: var(--deep);
-  /* PC は2行、縦長の画面は4行で、幅いっぱいになる大きさ */
-  font-size: min(7.7vw, 150px);
+  margin-block: 14px 28px;
+  /* パソコンでは、線の左に2行で収まり、「元の動画」「全部コード」より小さい大きさ */
+  font-size: min(3.2vw, 68px);
   word-break: keep-all;
+  text-wrap: balance;
 }
-ol + p {
-  margin-top: 1.4em;
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 16px;
+h3 {
+  font-size: 22px;
 }
 ul,
 ol {
@@ -588,15 +673,11 @@ li::before {
   height: 0.7em;
   background: #fff;
 }
-/* いまのルールと違う所 */
-#結果 li::before {
-  background: var(--differ);
-}
 ol {
   counter-reset: step;
 }
 ol li {
-  margin-block: 0 1em;
+  margin-block: 0 1.2em;
   padding-left: 52px;
 }
 ol li::before {
@@ -609,75 +690,42 @@ ol li::before {
   font: 900 21px/32px var(--mincho);
   text-align: center;
 }
-/* 数字は、動画の「使った量の明細」と同じ、下の端がぎざぎざの白い紙に書く */
-table {
-  /* 欄の幅で割り切れる刻みにして、点線の継ぎ目を出さない */
-  --dash: linear-gradient(90deg, #0000 20%, var(--deep) 0 80%, #0000 0) 0 0 / 14px 3px round
-    no-repeat;
-  width: 100%;
-  margin-block: 8px 28px;
-  border-spacing: 0;
-  padding: 22px 2.8vw 36px;
-  background: #fff;
-  color: var(--deep);
-  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 0 0 / 22px 100%
-    round no-repeat;
-}
-th,
-td {
-  padding: 8px 16px 8px 0;
-  text-align: left;
-  white-space: nowrap;
-}
-td {
-  padding-block: 14px 4px;
-  background: var(--dash);
-}
-/* 名前の長いモデルが来ても、表が横にはみ出さないようにする */
-td:nth-child(2) {
-  font-weight: 700;
-  line-height: 1.5;
-  white-space: normal;
-}
-td + td + td {
-  font: 900 min(2.2vw, 32px) / 1.3 var(--mincho);
+ol :is(a, button) {
+  margin-top: 8px;
 }
 code {
   font: inherit;
 }
+footer {
+  padding: 28px var(--edge) 48px;
+  color: var(--sub);
+  font-size: 13px;
+}
+footer ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 calc(var(--edge) * 2);
+}
+footer li {
+  padding: 0;
+}
+footer li::before {
+  content: none;
+}
 
 @media (max-width: 1000px) {
-  .floor {
-    display: block;
+  #compare ~ section,
+  footer {
     background: var(--deep);
   }
-  .floor > * {
-    padding-block: 28px 40px;
-  }
-  .floor section,
-  .lead {
+  #試す,
+  footer ul {
     display: block;
   }
-  .floor section {
-    border-top: 3px solid var(--rule);
+  h3 {
+    margin-top: 32px;
   }
-  #結果 > div {
-    columns: 1;
-  }
-  .lead {
-    font-size: 18px;
-  }
-  .lead p + p {
-    margin-top: 0.4em;
-  }
-  h2 {
-    margin-bottom: 14px;
-    font-size: 44px;
-  }
-  .actions {
-    margin-block: 12px 20px;
-  }
-  /* 表は、1回ごとに、モデルの名前と日付の下へ数字を並べ直す */
+  /* 表は、1回ごとに、モデルの名前の下へ数字を並べ直す */
   table {
     display: block;
     padding: 4px 20px 26px;
@@ -696,35 +744,53 @@ code {
   tr + tr {
     border-top: 3px solid var(--deep);
   }
+  tbody :is(th, td) {
+    padding: 0;
+    background: none;
+  }
   td {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    padding: 0;
-    background: none;
+    font-size: 26px;
     line-height: 1.6;
   }
-  td:nth-child(2) {
-    order: -1;
-    font: 900 24px/1.5 var(--mincho);
-  }
-  td + td + td {
-    font-size: 26px;
-  }
-  td:nth-child(3) {
+  th + td {
     margin-top: 10px;
     padding-top: 12px;
     background: var(--dash);
   }
-  td + td + td::before {
+  td::before {
     content: attr(data-title);
     font:
       700 15px/1 Gothic,
       sans-serif;
   }
 }
-@media (max-width: 860px) and (orientation: portrait) {
+/* スマホでも、字の大きさは、見比べる画面、2つの入口、ほかの見出しの順にする */
+@media (max-width: 860px) and (orientation: portrait), (max-height: 500px) {
+  .doors h2 {
+    font-size: 26px;
+  }
+  h2 {
+    font-size: 24px;
+  }
+  h3 {
+    font-size: 20px;
+  }
+  td {
+    font-size: 22px;
+  }
   blockquote {
-    font-size: 14.2vw;
+    font-size: min(7.2vw, 28px);
+  }
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  .doors {
+    display: block;
+  }
+  .doors a {
+    display: block;
+    padding: 28px var(--edge) 0;
   }
 }

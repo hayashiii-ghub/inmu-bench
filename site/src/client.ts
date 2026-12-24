@@ -18,10 +18,17 @@ const [original, made] = compare.querySelectorAll("video") as unknown as [
   HTMLVideoElement,
 ];
 const scenes = [...compare.querySelectorAll<HTMLButtonElement>(".scenes button")];
+const sounds = [...compare.querySelectorAll<HTMLButtonElement>("button.sound")];
 const runs = JSON.parse($("runs").textContent) as Run[];
 
 // 完成品は、組み立てに数秒、動かすのにも重い計算が要る。スマホでは固まるので、録画だけを見せる
 const touch = matchMedia("(pointer: coarse)").matches;
+if (touch) {
+  // 遊ぶページも、スマホでは動かない。行き止まりへ送らないよう、入口を押せなくする
+  $("enter").removeAttribute("href");
+  $("enter").querySelector("p")!.innerHTML =
+    "パソコンで開くと、<wbr>踊る5人のあいだを歩いて、<wbr>曲を DJ できる。";
+}
 
 /** URL の # で名指しされた回。無ければ先頭の回を映す */
 const named = () => runs.find(({ id }) => location.hash === `#${id}`);
@@ -50,7 +57,6 @@ const paint = (time: number) => {
   compare.style.setProperty("--at", String(time));
   if (!held) seek.value = String(time);
   seek.setAttribute("aria-valuetext", `${Math.floor(time)}秒 ${scene?.textContent}`);
-  if (loaded) $("now").textContent = `${scene?.textContent} ${time.toFixed(1)}秒`;
   for (const button of scenes) button.setAttribute("aria-current", String(button === scene));
   $("missing").hidden = covers(time);
 };
@@ -85,7 +91,13 @@ const jump = async (time: number, again = false) => {
   if (covers(time)) made.play().catch(() => {});
 };
 
-const label = () => ($("play").textContent = loaded && playing ? "一時停止" : "再生");
+/** 白く塗るのは、いま押してほしい1つだけ。止まっている間は「再生」、動いている間は、鳴らしている方かコードの方の音のボタン */
+const label = () => {
+  const on = loaded && playing;
+  $("play").textContent = on ? "一時停止" : "再生";
+  const main = !on ? $("play") : loud === original ? sounds[0] : sounds[1];
+  for (const button of [$("play"), ...sounds]) button.classList.toggle("main", button === main);
+};
 
 /** いまの状態に合わせて、2本を動かすか止める。終わっていたら、この回が作った所の頭へ戻る。音を切り替えたときや、見えないタブから戻ったときは、動いたまま片方だけ遅れるので、ずれも測り直す */
 const sync = () => {
@@ -146,14 +158,9 @@ const attach = (video: HTMLVideoElement, url: string) =>
 
 const say = (text: string) => ($("source").textContent = text);
 const describe = () => {
-  if (touch) say("コードの画面は録画。コードそのものは、パソコンで動かせる。");
-  else
-    say(
-      draw ? "コードの画面は、いまこのブラウザで動いている（音は録画）。" : "コードの画面は録画。",
-    );
+  say(draw ? "コードの画面は、いまこのブラウザで動いている（音は録画）。" : "コードの画面は録画。");
   $("live").textContent = frame ? "録画に戻す" : "ここでコードを動かす";
   $("live").hidden = touch || !loaded || !run.live;
-  $("app").hidden = $("enter").hidden = touch;
 };
 
 /** 選んだ回の動画を読み込み、つまみの指す時刻から始める。読み込みの間に別の回へ移ったら、古い方は捨てる */
@@ -194,6 +201,7 @@ const pick = async (next: Run) => {
   }
   if (asked !== next) return;
   loaded = true;
+  $("now").textContent = "";
   label();
   describe();
   await jump(Number(seek.value));
@@ -233,17 +241,13 @@ $("live").addEventListener("click", async () => {
   say("このブラウザでは、コードを動かせませんでした。録画を映しています。");
 });
 
-for (const [i, button] of [
-  ...compare.querySelectorAll<HTMLButtonElement>("button.sound"),
-].entries()) {
+for (const [i, button] of sounds.entries()) {
   const video = i ? made : original;
   button.addEventListener("click", () => {
     loud = loud === video ? undefined : video;
     original.muted = loud !== original;
     made.muted = loud !== made;
-    for (const [j, other] of compare
-      .querySelectorAll<HTMLButtonElement>("button.sound")
-      .entries()) {
+    for (const [j, other] of sounds.entries()) {
       const on = !!loud && loud === (j ? made : original);
       other.setAttribute("aria-pressed", String(on));
       other.textContent = on ? "音を消す" : "音を出す";
@@ -293,7 +297,6 @@ const show = (next: Run) => {
   compare.style.setProperty("--still", `url(/runs/${run.id}/compare.jpg)`);
   compare.style.setProperty("--from", String(run.range[0]));
   compare.style.setProperty("--to", String(run.range[1]));
-  $<HTMLAnchorElement>("app").href = `/runs/${run.id}/app/`;
   const select = document.querySelector<HTMLSelectElement>("#run");
   if (select) select.value = run.id;
 };

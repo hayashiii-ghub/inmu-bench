@@ -1,4 +1,4 @@
-// README・tasks/・runs/ を読み、ページの HTML と、配るファイルの一覧を作る
+// ページの HTML と、配るファイルの一覧を作る。数字・ルール・利用条件は、README・tasks/・runs/ から読む
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { marked } from "marked";
@@ -9,6 +9,8 @@ const ROOT = resolve("..");
 const NAME = "INMU BENCH";
 const REPOSITORY = "https://github.com/hayashiii-ghub/inmu-bench";
 const SITE = "https://inmu-bench.shigoto.dev/";
+/** 説明の動画 */
+const FILM = "https://youtu.be/iBdjt_iy9W4";
 const read = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
 
 const TASK = "dance";
@@ -28,7 +30,9 @@ const task = () => JSON.parse(read(`tasks/${TASK}/task.json`)) as Task;
 export interface Run {
   id: string;
   name: string;
+  /** 参考記録など。remark は、今のルールとの違い。どちらも表の下に出る */
   status?: string;
+  remark?: string;
   /** 作った範囲。お題の動画の何秒から何秒までか */
   range: [number, number];
   hours: number;
@@ -49,7 +53,7 @@ const title = ({ name, effort }: Run) => (effort ? `${name}・${effort}` : name)
 const count = (value: number, unit: string) =>
   value < 1e4 ? `${value.toLocaleString("ja-JP")}${unit}` : `${Math.round(value / 1e4)}万${unit}`;
 
-/** 結果の表の1行。README の表もこの書き方に揃える */
+/** README の結果の表の1行。サイトの表は、ここから回とコマ数を抜く */
 export const cells = (run: Run): string[] => {
   const { hours, tokens, toolCalls } = run;
   const fps = Object.values(run.fps?.["1280x720"] ?? {});
@@ -79,72 +83,63 @@ export const files = (): Map<string, string> =>
       .map((path) => [path, resolve(ROOT, path)]),
   );
 
-/** README の節。名前と中身 */
-const sections = (): [string, string][] =>
-  read("README.md")
+/** README の節の中身 */
+const section = (name: string): string => {
+  const body = read("README.md")
     .split(/^## /m)
-    .slice(1)
-    .map((part) => {
-      const end = part.indexOf("\n");
-      return [part.slice(0, end), part.slice(end).trim()];
-    });
-
-/** リポジトリの中へのリンクを、サイトで配る物はサイトへ、ほかは GitHub へ向ける */
-const link = (html: string): string => {
-  const published = files();
-  return html.replace(/href="(?!https?:|#)([^"]+)"/g, (_, path: string) =>
-    published.has(path)
-      ? `href="/${path}"${path.endsWith(".mp4") ? " download" : ""}`
-      : `href="${REPOSITORY}/${path.endsWith("/") ? "tree" : "blob"}/main/${path}"`,
-  );
+    .find((part) => part.startsWith(`${name}\n`));
+  if (!body) throw new Error(`README.md に「${name}」の節がありません`);
+  return body.slice(name.length);
 };
-const html = (markdown: string) => link(marked.parse(markdown, { async: false }));
-const inline = (markdown: string) => link(marked.parseInline(markdown, { async: false }));
+/** リポジトリの中へのリンクは、GitHub へ向ける */
+const html = (markdown: string) =>
+  marked
+    .parse(markdown, { async: false })
+    .replace(/href="(?!https?:)/g, `$&${REPOSITORY}/blob/main/`);
 const escape = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 
-const TABLE = /(?:^\|.*\|$\n?)+/m;
-
-const results = (body: string): string => {
-  const [head = "", tail = ""] = body.split(TABLE);
-  const titles = (TABLE.exec(body)?.[0].split("\n")[0] ?? "").split("|").slice(1, -1);
-  const rows = runs().map(
-    (run) =>
-      `<tr>${cells(run)
-        .map((cell, i) => `<td data-title="${titles[i]?.trim()}"><span>${inline(cell)}</span></td>`)
-        .join("")}</tr>`,
-  );
-  return `${html(head)}<table><thead><tr>${titles.map((name) => `<th scope="col">${name.trim()}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table><div>${html(tail)}</div>`;
+const results = (): string => {
+  const all = runs();
+  const titles = ["モデル", "作業時間", "出力", "道具を使った回数"];
+  const rows = all.map((run) => {
+    const [, name, ...numbers] = cells(run).slice(0, 5);
+    return `<tr>
+                <th scope="row">${name}<small>${run.id.slice(0, 10)}<a href="${REPOSITORY}/tree/main/runs/${run.id}">コードを見る</a></small></th>
+                ${numbers.map((number, i) => `<td data-title="${titles[i + 1]}">${number}</td>`).join("")}
+              </tr>`;
+  });
+  const remarks = all
+    .filter(({ status, remark }) => status || remark)
+    .map((run) => {
+      const whose = all.length > 1 ? `${title(run)}：` : "";
+      const status = run.status ? `${run.status}。` : "";
+      return `<p>${whose}${status}${run.remark ?? ""} <a href="${REPOSITORY}#結果">くわしい違い</a></p>`;
+    });
+  return `<table>
+            <thead><tr>${titles.map((name) => `<th scope="col">${name}</th>`).join("")}</tr></thead>
+            <tbody>
+              ${rows.join("\n              ")}
+            </tbody>
+          </table>
+          ${remarks.join("\n          ")}`;
 };
 
-const challenge = (body: string): string => {
+const challenge = (): string => {
   const prompt = read(`tasks/${TASK}/prompt.txt`).trim();
   const video = `tasks/${TASK}/${TASK}.mp4`;
+  const size = Math.round(statSync(resolve(ROOT, video)).size / 1e6);
   return `<blockquote class="paint">${prompt.replace(/、|など|完璧に/g, "$&<wbr>")}</blockquote>
-          <div>
-            <p>元の動画（${task().length}秒）と、この文だけを渡す。</p>
-            <p class="actions">
-              <button type="button" id="copy" data-text="${escape(prompt)}">文をコピー</button>
-              <a class="button" href="/${video}" download>動画を保存（${Math.round(statSync(resolve(ROOT, video)).size / 1e6)}MB）</a>
-            </p>
-          </div>
-          <div>${html(body.split("\n\n").at(-1) ?? "")}</div>`;
+        <ol>
+          <li>お題の動画を保存して、空のフォルダに入れる。<br /><a class="button main" href="/${video}" download>動画を保存（${size}MB）</a></li>
+          <li>そのフォルダで AI エージェントを開き、動画と上の文だけを渡す。<br /><button type="button" id="copy" data-text="${escape(prompt)}">文をコピー</button></li>
+          <li>返事が終わったら、できた物を元の動画と見比べる。</li>
+        </ol>
+        <div>
+          <h3>ルール</h3>
+          ${html(section("ルール"))}
+        </div>`;
 };
-
-/** README の節を、書いてある順に出す。置き場所はリポジトリの中の案内なので出さない */
-const floor = (): string =>
-  sections()
-    .filter(([name]) => name !== "置き場所")
-    .map(([name, body]) => {
-      const inside =
-        name === "お題"
-          ? challenge(body)
-          : name === "結果"
-            ? results(body)
-            : `<div>${html(body)}</div>`;
-      return `<section id="${name}"><h2>${name}</h2>${inside}</section>`;
-    })
-    .join("\n        ");
 
 const head = (title: string, lead: string, path: string, files: string) => `<meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -184,6 +179,10 @@ export const page = (): string => {
     .filter(({ id }) => files().has(`runs/${id}/web.mp4`))
     .reverse()
     .sort((a, b) => Number(!!a.status) - Number(!!b.status));
+  const options = shown.map((run) => {
+    const option = `<option value="${run.id}">${title(run)}</option>`;
+    return run.status ? `<optgroup label="${run.status}">${option}</optgroup>` : option;
+  });
   const [first] = shown;
   if (!first) throw new Error("web.mp4 のある回が runs/ にありません");
   const data = shown.map(({ id, range }) => ({
@@ -200,6 +199,7 @@ export const page = (): string => {
   <body>
     <header>
       <h1 class="paint">${NAME}</h1>
+      <p>${lead.slice(0, lead.indexOf("。") + 1).replace("、", "、<br />")}</p>
       <a href="${REPOSITORY}">GitHub</a>
     </header>
     <main>
@@ -207,22 +207,20 @@ export const page = (): string => {
         <div class="pair">
           <figure>
             <figcaption>
-              <p><b>元の動画</b> <small>${credit}</small></p>
+              <h2>元の動画</h2>
+              <small>${credit}</small>
               <button type="button" class="sound" aria-pressed="false">音を出す</button>
             </figcaption>
             <div class="screen"><video muted playsinline preload="metadata"></video></div>
           </figure>
           <figure>
             <figcaption>
-              <p>
-                ${
-                  shown.length > 1
-                    ? `<select id="run" aria-label="見比べる回">${shown.map((run) => `<option value="${run.id}">${title(run)}${run.status ? `（${run.status}）` : ""}</option>`).join("")}</select>`
-                    : `<b>${title(first)}</b>`
-                }
-                <small>が書いたコード</small>
-                ${shown.length === 1 && first.status ? `<a href="#結果">${first.status}</a>` : ""}
-              </p>
+              <h2>全部コード</h2>
+              ${
+                shown.length > 1
+                  ? `<select id="run" aria-label="見比べる回">${options.join("")}</select>`
+                  : `<b>${title(first)}</b>`
+              }
               <button type="button" class="sound" aria-pressed="false">音を出す</button>
             </figcaption>
             <div class="screen"><video muted playsinline preload="metadata"></video><p id="missing" hidden>この場面は作っていない</p></div>
@@ -232,21 +230,42 @@ export const page = (): string => {
         <div class="wall">
           ${names(task())}
           <div class="controls">
-            <button type="button" id="play">再生</button>
-            <span id="now"></span>
+            <button type="button" id="play" class="main">再生</button>
             <p id="source" role="status"></p>
+            <span id="now"></span>
             <button type="button" id="live" hidden>ここでコードを動かす</button>
-            <a id="enter" class="button" href="/play/" hidden>中に入って遊ぶ</a>
-            <a id="app" href="/runs/${first.id}/app/" target="_blank">完成品だけを開く</a>
           </div>
         </div>
       </section>
 
-      <div class="floor">
-        <div class="lead">${lead.replace(/[^。]+。/g, (text) => `<p>${inline(text)}</p>`)}</div>
-        ${floor()}
+      <div class="doors">
+        <a href="${FILM}">
+          <img src="/src/video.jpg" width="1280" height="720" loading="lazy" alt="" />
+          <h2>動画で見る</h2>
+          <p>作り方と、<wbr />ベンチマークにした理由。<wbr />YouTube&nbsp;で8分。</p>
+        </a>
+        <a id="enter" href="/play/">
+          <img src="/src/play.jpg" width="1280" height="720" loading="lazy" alt="" />
+          <h2>中に入って遊ぶ</h2>
+          <p>踊る5人のあいだを歩いて、<wbr />曲を DJ できる。<wbr />パソコン用。</p>
+        </a>
       </div>
+
+      <section id="結果">
+        <h2>結果</h2>
+        <div>
+          ${results()}
+        </div>
+      </section>
+
+      <section id="試す">
+        <h2>自分の AI で試す</h2>
+        ${challenge()}
+      </section>
     </main>
+    <footer>
+      ${html(section("利用条件").replace(/[^。]*three\.js[^。]*。/, ""))}
+    </footer>
     <script type="application/json" id="runs">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script>
   </body>
 </html>
