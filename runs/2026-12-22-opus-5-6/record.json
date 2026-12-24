@@ -1,6 +1,7 @@
 {
   "task": "dance",
   "status": "参考記録",
+  "remark": "ルールを決める前の回で、途中で注文を2回足した。曲はあとから頼み、この数字には入れていない。",
   "effort": "max",
   "tool": "Claude Code",
   "model": "claude-opus-5-6",
