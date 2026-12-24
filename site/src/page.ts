@@ -132,7 +132,7 @@ const challenge = (): string => {
   return `<blockquote class="paint">${prompt.replace(/、|など|完璧に/g, "$&<wbr>")}</blockquote>
         <ol>
           <li>お題の動画を保存して、空のフォルダに入れる。<br /><a class="button main" href="/${video}" download>動画を保存（${size}MB）</a></li>
-          <li>そのフォルダで AI エージェントを開き、動画と上の文だけを渡す。<br /><button type="button" id="copy" data-text="${escape(prompt)}">文をコピー</button></li>
+          <li>そのフォルダで AI エージェントを開き、ルールのとおりに設定してから、動画と上の文だけを渡す。<br /><button type="button" id="copy" data-text="${escape(prompt)}">文をコピー</button></li>
           <li>返事が終わったら、できた物を元の動画と見比べる。</li>
         </ol>
         <div>
