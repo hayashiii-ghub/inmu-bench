@@ -2,8 +2,9 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, vi } from "vite-plus/test";
 import type { Order, Report } from "../src/deck.ts";
+import type { Hair, Job } from "../src/load.ts";
 import { cells, files, page, PLAY, play, runs } from "../src/page.ts";
-import { split } from "../src/split.ts";
+import { shave, split } from "../src/split.ts";
 import { keepInHall, keepOnRoof, type Spot } from "../src/walk.ts";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -101,6 +102,50 @@ test("4つの部品に分けた曲を足すと、完成品の曲と同じにな�
     }, 0),
   );
   expect(Math.max(...worst)).toBeLessThan(1e-5);
+}, 30_000);
+
+test("裏で生やした髪は、完成品と同じ髪が、毛のない頭と同じ順に届く", async () => {
+  const { runInThisContext } = await import("node:vm");
+  vi.stubGlobal("window", globalThis);
+  /** 完成品のコードを読み込む。髪は、数だけ減らす */
+  const open = () => {
+    for (const name of ["three.min", "take", "dance", "face", "body", "hall"]) {
+      const code = readFileSync(resolve(root, "runs", PLAY, `app/${name}.js`), "utf8");
+      const few = code.replace("Math.floor(H.n * 1.75)", "Math.min(H.n, 90)");
+      runInThisContext(name === "body" ? shave(few) : few);
+    }
+  };
+  /** 完成品が髪を生やす順。食堂の分は、その人が初めて描かれるときに生える */
+  const grow = () =>
+    runInThisContext(`
+      DANCE.CREW.flatMap((_, i) => {
+        const { hair, hair3 } = new Dancer(new THREE.Scene(), i, FACE.KEYS[0]);
+        return hair3 ? [hair, hair3] : [hair];
+      }).concat(HALL.CAST.filter(({ who }) => BODY.HAIR2[who]).map(({ who }) =>
+        BODY.makeHair(BODY.HAIR2[who], FACE.KEYS[0])))
+    `) as { geometry: { attributes: { position: { array: Float32Array } } } }[];
+  open();
+  const original = grow();
+  const bald: unknown[] = [];
+  vi.stubGlobal("plant", (head: unknown) => (bald.push(head), head));
+  expect(grow()).toEqual(bald);
+  vi.stubGlobal("plant", undefined);
+
+  const sent: Hair[] = [];
+  vi.stubGlobal("Math", Object.create(Math)); // prep.ts が hypot を差し替える
+  vi.stubGlobal("self", { postMessage: (hair: Hair) => sent.push(hair), close: () => {} });
+  vi.stubGlobal("importScripts", open);
+  await import(resolve(root, "site/src/prep.ts"));
+  const data: Job = { urls: [], make: "hair" };
+  await (self.onmessage as unknown as (event: { data: Job }) => Promise<void>)({ data });
+  vi.unstubAllGlobals();
+  expect(sent).toHaveLength(bald.length);
+  sent.forEach(({ points }, i) => {
+    const [, array] = points.find(([name]) => name === "position")!;
+    const whole = original[i]!.geometry.attributes.position.array;
+    expect(array.length).toBe(whole.length);
+    expect(array.every((value, k) => Math.abs(value - whole[k]!) < 1e-6)).toBe(true);
+  });
 }, 30_000);
 
 test("レコードは、元の速さなら曲をそのまま鳴らし、手で戻せて、くり返せる", async () => {

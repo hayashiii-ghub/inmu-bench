@@ -1,26 +1,13 @@
 // 完成品の中を歩き、曲を回す。完成品（runs/<回>/app/）は書き換えず、外から1コマずつ描かせる
 import deckUrl from "./deck.ts?worker&url";
 import type { Order, Report } from "./deck.ts";
-import { split } from "./split.ts";
+import { load, type Song, type Stage, warm } from "./load.ts";
 import { keepInHall, keepOnRoof, move, type Spot } from "./walk.ts";
-
-interface App extends Window {
-  /** 1コマ描く。view を渡さなければ、動画と同じカメラで写す */
-  show?: (beat: number, view?: number[], free?: boolean) => void;
-  stage: { fit: (scale: number) => void };
-  HALL: { FROM: number };
-  DANCE: {
-    CREW: unknown[];
-    pose: (beat: number, who: number, free: boolean) => { P: number[] };
-  };
-  makeParts: () => Promise<Float32Array<ArrayBuffer>[][]>;
-}
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const all = <T extends HTMLElement>(selector: string) => [
   ...document.querySelectorAll<T>(selector),
 ];
-const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const world = $("world");
 const guide = $<HTMLDialogElement>("guide");
@@ -44,8 +31,8 @@ const BEAT = (RATE * 60) / Number(desk.style.getPropertyValue("--bpm"));
 /** 曲は66拍と少しで終わる。小節の数がそろう所まで待って、頭へ戻る */
 const LAP = 68;
 
-let app: App;
-let sounds: Float32Array<ArrayBuffer>[][];
+let stage: Stage;
+let sounds: Song;
 let context: AudioContext | undefined;
 let node: AudioWorkletNode | undefined;
 let report: Report = [0, 0, 0, [0, 0, 0, 0]];
@@ -96,7 +83,7 @@ const walk = (seconds: number, beat: number) => {
   }
   // 歩き出しと止まり際を、少しなめらかにする
   pace.forEach((now, i) => (pace[i] = now + (want[i]! - now) * (1 - Math.exp(-seconds * 12))));
-  spot = beat < app.HALL.FROM ? roof : hall;
+  spot = beat < window.HALL.FROM ? roof : hall;
   spot.yaw += pace[3]! * seconds;
   move(
     spot,
@@ -106,7 +93,7 @@ const walk = (seconds: number, beat: number) => {
   else
     keepOnRoof(
       roof,
-      app.DANCE.CREW.map((_, i) => app.DANCE.pose(beat, i, true).P),
+      window.DANCE.CREW.map((_, i) => window.DANCE.pose(beat, i, true).P),
     );
 };
 
@@ -252,57 +239,65 @@ const paint = (beat: number) => {
   });
 };
 
+/** 描く画素の数の上限。これより細かくしても、見た目はほとんど変わらず、重くなるだけ */
+let pixels = 1.4e6;
+let shown = "";
+const fit = () => {
+  const { clientWidth: width, clientHeight: height } = world;
+  stage.fit(Math.min(devicePixelRatio, 2, Math.sqrt(pixels / (width * height))));
+  shown = "";
+};
+
 let last = 0;
-let slow = 0;
-let scale = 0;
+let next = 0;
+let average = 16;
+let settled = false; // 裏の支度が済んだか。支度のあいだのもたつきは、数に入れない
 const tick = (now: number) => {
   requestAnimationFrame(tick);
+  // 画面の書き換えがもっと速くても、描くのは毎秒60コマまで。6 は、書き換えの時刻のゆれ（Safari で大きい）
+  if (now < next - 6) return;
+  next = Math.max(next + 1000 / 60, now);
   const ms = now - last;
   last = now;
   const beat = beatNow();
-  if (film) app.show!(beat);
-  else {
+  let view = [1.5, 0.75, 3.3, 20, 6, 50]; // はじめる前に、窓の後ろへ見せる1コマ
+  if (film) view = window.DANCE.camera(beat);
+  else if (context) {
     walk(Math.min(ms, 100) / 1000, beat);
-    app.show!(beat, [...spot.at, spot.yaw, spot.pitch, spot.lens], true);
+    view = [...spot.at, spot.yaw, spot.pitch, spot.lens];
   }
+  // 拍もカメラも前と同じなら、描き直さない
+  const shot = [beat, ...view].map((value) => value.toFixed(4)).join() + film;
+  const still = shot === shown;
+  if (!still) stage.draw(context ? beat : 12.2, view, !film);
+  shown = shot;
   paint(beat);
-  // 毎秒45コマを下回り続けたら、描く細かさを一段ずつ下げる（完成品と同じやり方）
-  if (ms > 250) return;
-  slow = slow * 0.97 + (ms > 22 ? 0.03 : 0);
-  if (slow > 0.6 && scale > 0.7) {
-    scale *= 0.8;
-    app.stage.fit(scale);
-    slow = 0;
+  // 毎秒45コマを下回り続けたら、画素の数を一段ずつ減らす（完成品と同じやり方）
+  if (still || !settled) return;
+  average = average * 0.97 + Math.min(ms, 50) * 0.03; // 一度きりの引っかかりでは下げない
+  if (average > 22 && pixels > 6e5) {
+    pixels *= 0.64;
+    average = 16;
+    fit();
   }
 };
 
 const say = (text: string) => ($("note").textContent = text);
-/** 完成品を読み込み、曲を4つの部品に分けて作らせる */
 const prepare = async () => {
-  const frame = document.createElement("iframe");
-  frame.src = world.dataset.app!;
-  frame.title = "AI の書いたコードの画面";
-  frame.inert = true;
-  world.prepend(frame);
-  for (let i = 0; !(frame.contentWindow as App | null)?.show; i++) {
-    if (i > 400) throw new Error("完成品が動き出しません");
-    await sleep(100);
-  }
-  app = frame.contentWindow as App;
-  const { innerWidth: width, innerHeight: height, devicePixelRatio: ratio } = app;
-  scale = Math.min(ratio, 2, Math.sqrt(2.1e6 / (width * height)));
-  app.show!(12.2, [1.5, 0.75, 3.3, 20, 6, 50], true);
-  frame.classList.add("ready");
-  const script = app.document.createElement("script");
-  script.textContent = split(await (await fetch(`${world.dataset.app}sound.js`)).text());
-  app.document.head.append(script);
-  sounds = await app.makeParts();
+  const canvas = world.querySelector("canvas")!;
+  canvas.addEventListener("webglcontextlost", (lost) =>
+    fail(lost, "表示が止まりました。ページを読み込み直してください。"),
+  );
+  ({ stage, sounds } = await load(canvas, world.dataset.app!));
+  fit();
+  addEventListener("resize", fit);
+  tick(performance.now());
 };
 
-const fail = (error: unknown) => {
+const fail = (error: unknown, text = "このブラウザでは、コードを動かせませんでした。") => {
   console.error(error);
   start.disabled = true;
-  say("このブラウザでは、コードを動かせませんでした。");
+  say(text);
   if (!guide.open) guide.showModal();
 };
 const begin = async () => {
@@ -318,7 +313,6 @@ const begin = async () => {
   start.textContent = "続ける";
   say("");
   turn(true);
-  requestAnimationFrame(tick);
 };
 start.addEventListener("click", () => {
   if (!context) begin().catch(fail);
@@ -341,5 +335,7 @@ if (matchMedia("(pointer: coarse)").matches) {
     say("音が出ます。");
     start.disabled = false;
     start.focus();
+    // 食堂は曲の終わり近くまで出ないので、始められるようにしてから支度する
+    return warm(stage, window.HALL.FROM).finally(() => (settled = true));
   }, fail);
 }

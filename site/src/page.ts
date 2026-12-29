@@ -301,6 +301,7 @@ export const play = (): string => {
   </head>
   <body>
     <main id="world" data-app="/runs/${PLAY}/app/">
+      <canvas role="img" aria-label="AI の書いたコードの画面"></canvas>
       <a class="logo paint" href="/">${NAME}</a>
       <div class="corner">
         <button type="button" id="film" aria-pressed="false">動画のカメラ</button>
@@ -355,7 +356,7 @@ export const play = (): string => {
       </div>
       <form method="dialog">
         <button id="start" disabled>はじめる</button>
-        <p id="note" role="status">準備しています。10秒ほど、画面の操作が止まります。</p>
+        <p id="note" role="status">準備しています。数秒かかります。</p>
       </form>
       <p class="credit"><a href="/">元の動画と見比べる</a><small>${credit}</small></p>
     </dialog>
