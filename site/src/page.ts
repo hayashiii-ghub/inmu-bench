@@ -67,8 +67,7 @@ export const cells = (run: Run): string[] => {
   ];
 };
 
-const PUBLISHED =
-  /^(tasks\/[^/]+\/[^/]+\.mp4|runs\/[^/]+\/(app\/.+|web\.mp4|compare\.jpg|live\.js))$/;
+const PUBLISHED = /^(tasks\/[^/]+\/[^/]+\.mp4|runs\/[^/]+\/(app\/.+|web\.mp4|compare\.jpg))$/;
 
 /** サイトで配るファイル。公開する場所 → 手元の場所 */
 export const files = (): Map<string, string> =>
@@ -185,11 +184,7 @@ export const page = (): string => {
   });
   const [first] = shown;
   if (!first) throw new Error("web.mp4 のある回が runs/ にありません");
-  const data = shown.map(({ id, range }) => ({
-    id,
-    range,
-    live: files().has(`runs/${id}/live.js`),
-  }));
+  const data = shown.map(({ id, range }) => ({ id, range }));
 
   return `<!doctype html>
 <html lang="ja">
@@ -233,7 +228,6 @@ export const page = (): string => {
             <button type="button" id="play" class="main">再生</button>
             <p id="source" role="status"></p>
             <span id="now"></span>
-            <button type="button" id="live" hidden>ここでコードを動かす</button>
           </div>
         </div>
       </section>

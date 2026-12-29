@@ -1,12 +1,9 @@
-// 元の動画と、AI の書いたコードの画面を、同じ時刻で動かす。時刻はどれも、元の動画の秒で数える
+// 元の動画と、AI の書いたコードの画面の録画を、同じ時刻で動かす。時刻はどれも、元の動画の秒で数える
 
 interface Run {
   id: string;
   range: [number, number];
-  live: boolean;
 }
-/** 完成品に、time 秒の1コマを描かせる。準備ができるまでは false を返す（runs/<回>/live.js） */
-type Draw = (app: Window, time: number) => boolean | void;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -21,10 +18,8 @@ const scenes = [...compare.querySelectorAll<HTMLButtonElement>(".scenes button")
 const sounds = [...compare.querySelectorAll<HTMLButtonElement>("button.sound")];
 const runs = JSON.parse($("runs").textContent) as Run[];
 
-// 完成品は、組み立てに数秒、動かすのにも重い計算が要る。スマホでは固まるので、録画だけを見せる
-const touch = matchMedia("(pointer: coarse)").matches;
-if (touch) {
-  // 遊ぶページも、スマホでは動かない。行き止まりへ送らないよう、入口を押せなくする
+if (matchMedia("(pointer: coarse)").matches) {
+  // 遊ぶページは、スマホでは重くて動かせない。行き止まりへ送らないよう、入口を押せなくする
   $("enter").removeAttribute("href");
   $("enter").querySelector("p")!.innerHTML =
     "パソコンで開くと、<wbr>踊る5人のあいだを歩いて、<wbr>曲を DJ できる。";
@@ -46,8 +41,6 @@ let turn = 0;
 let loud: HTMLVideoElement | undefined;
 /** 作った方を何秒先から始めるか。負なら、元の動画の方を先から始める。遅れるのは音を出す方なので、どちらの音を出すかごとに覚える */
 const leads = new Map<typeof loud, number>();
-let frame: HTMLIFrameElement | undefined;
-let draw: ((time: number) => unknown) | undefined;
 
 /** 終わりの1コマで「作っていない」と出さないよう、前後に少し余裕を持たせる */
 const covers = (time: number) => time > run.range[0] - 0.05 && time < run.range[1] + 0.05;
@@ -129,7 +122,6 @@ const align = () => {
 const tick = (_: number, { mediaTime }: VideoFrameCallbackMetadata) => {
   paint(mediaTime);
   if (!original.paused) align();
-  if (covers(mediaTime)) draw?.(mediaTime);
   original.requestVideoFrameCallback(tick);
 };
 
@@ -157,11 +149,6 @@ const attach = (video: HTMLVideoElement, url: string) =>
   });
 
 const say = (text: string) => ($("source").textContent = text);
-const describe = () => {
-  say(draw ? "コードの画面は、いまこのブラウザで動いている（音は録画）。" : "コードの画面は録画。");
-  $("live").textContent = frame ? "録画に戻す" : "ここでコードを動かす";
-  $("live").hidden = touch || !loaded || !run.live;
-};
 
 /** 選んだ回の動画を読み込み、つまみの指す時刻から始める。読み込みの間に別の回へ移ったら、古い方は捨てる */
 const pick = async (next: Run) => {
@@ -169,7 +156,6 @@ const pick = async (next: Run) => {
   asked = run = next;
   loaded = false;
   sync();
-  describe();
   const ratios = [original.src ? 1 : 0, 0];
   const progress = (i: number) => (ratio: number) => {
     ratios[i] = ratio;
@@ -203,43 +189,9 @@ const pick = async (next: Run) => {
   loaded = true;
   $("now").textContent = "";
   label();
-  describe();
+  say("");
   await jump(Number(seek.value));
 };
-
-const stopLive = () => {
-  frame?.remove();
-  frame = draw = undefined;
-  describe();
-};
-
-$("live").addEventListener("click", async () => {
-  if (frame) return stopLive();
-  const mine = (frame = document.createElement("iframe"));
-  mine.src = `/runs/${run.id}/app/`;
-  mine.title = "AI の書いたコードの画面";
-  mine.inert = true;
-  $("live").textContent = "録画に戻す";
-  say("コードを準備しています。10秒ほど、画面の操作が止まります。");
-  made.after(mine);
-  const ask = await import(/* @vite-ignore */ `/runs/${run.id}/live.js`).then(
-    (file) => file.default as Draw,
-    () => undefined,
-  );
-  for (let i = 0; ask && i < 400 && frame === mine; i++) {
-    const [from, to] = run.range;
-    const time = Math.min(Math.max(original.currentTime, from), to);
-    if (mine.contentWindow && ask(mine.contentWindow, time) !== false) {
-      draw = (at) => ask(mine.contentWindow!, at);
-      mine.classList.add("ready");
-      return describe();
-    }
-    await sleep(100);
-  }
-  if (frame !== mine) return;
-  stopLive();
-  say("このブラウザでは、コードを動かせませんでした。録画を映しています。");
-});
 
 for (const [i, button] of sounds.entries()) {
   const video = i ? made : original;
@@ -292,7 +244,6 @@ original.addEventListener("ended", sync);
 document.addEventListener("visibilitychange", sync);
 
 const show = (next: Run) => {
-  if (frame) stopLive();
   run = next;
   compare.style.setProperty("--still", `url(/runs/${run.id}/compare.jpg)`);
   compare.style.setProperty("--from", String(run.range[0]));

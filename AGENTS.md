@@ -15,7 +15,7 @@
    ```
    ffmpeg -i <録画> -vf "scale=1280:720:flags=lanczos,setsar=1" -c:v libx264 -preset veryslow -crf 30 -pix_fmt yuv420p -g 30 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -c:a aac -b:a 128k -map_metadata -1 -movflags +faststart web.mp4
    ```
-7. `runs/<回>/record.json` に書き、README の結果の表に1行足す。`name` は画面に出すモデルの名前、`range` は作った範囲がお題の動画の何秒から何秒までか。1コマずれると見比べられないので、場面の変わり目で合わせる。使った道具で測れない数字は書かない（表では「—」になる）。今のルールと違う回には、`status`（参考記録など）と、サイトの表の下に1行で出す `remark`（違いと、数字に入れていない物）も書く。完成品に、外から時刻を渡して1コマを描かせられるなら、前の回にならって `live.js` も置く。
+7. `runs/<回>/record.json` に書き、README の結果の表に1行足す。`name` は画面に出すモデルの名前、`range` は作った範囲がお題の動画の何秒から何秒までか。1コマずれると見比べられないので、場面の変わり目で合わせる。使った道具で測れない数字は書かない（表では「—」になる）。今のルールと違う回には、`status`（参考記録など）と、サイトの表の下に1行で出す `remark`（違いと、数字に入れていない物）も書く。
 8. `.archives/<回>/` を ZIP にして `~/work/drive/archive/inmu-bench/` に置き、クラウドの大きさが手元と同じか確かめる。
 
 ## サイト
