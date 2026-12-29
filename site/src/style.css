@@ -243,8 +243,7 @@ figure + figure .screen {
   justify-self: start;
   background-position: 0 100%;
 }
-.screen video,
-.screen iframe {
+.screen video {
   position: absolute;
   inset: 0;
   display: block;
@@ -252,12 +251,6 @@ figure + figure .screen {
   height: 100%;
   border: 0;
   object-fit: cover;
-}
-.screen iframe {
-  opacity: 0;
-}
-.screen iframe.ready {
-  opacity: 1;
 }
 #missing {
   position: absolute;
