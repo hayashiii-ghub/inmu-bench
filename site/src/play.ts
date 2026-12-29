@@ -178,22 +178,25 @@ speed.addEventListener("input", () => {
   if (playing) turn(true);
 });
 
-/** レコードの真ん中から見た、指の向き */
-const angle = ({ clientX, clientY }: PointerEvent) => {
+/** 指の所。レコードの真ん中から見て、半径を1とする */
+const touch = ({ clientX, clientY }: PointerEvent) => {
   const { left, top, width } = plate.getBoundingClientRect();
-  return Math.atan2(clientY - top - width / 2, clientX - left - width / 2);
+  return [(clientX - left) / (width / 2) - 1, (clientY - top) / (width / 2) - 1] as const;
 };
-let finger: number | undefined;
+let finger: readonly [number, number] | undefined;
 plate.addEventListener("pointerdown", (event) => {
   plate.setPointerCapture(event.pointerId);
-  finger = angle(event);
+  finger = touch(event);
   send({ hold: true });
 });
 plate.addEventListener("pointermove", (event) => {
   if (finger === undefined) return;
-  const next = angle(event);
-  const turned = Math.atan2(Math.sin(next - finger), Math.cos(next - finger));
-  finger = next;
+  const [x, y] = touch(event);
+  const [fromX, fromY] = finger;
+  finger = [x, y];
+  // 盤の下半分は画面の外にあり、指では1周させられない。盤からはみ出したら、縁を横へ引き続けているとみなす
+  const turned =
+    Math.hypot(x, y) > 1 ? x - fromX : Math.atan2(fromX * y - fromY * x, fromX * x + fromY * y);
   // 1回りで1小節（4拍）
   send({ push: (turned / (Math.PI * 2)) * 4 * BEAT });
 });
