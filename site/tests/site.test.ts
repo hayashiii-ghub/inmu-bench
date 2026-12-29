@@ -201,7 +201,18 @@ test("レコードは、元の速さなら曲をそのまま鳴らし、手で�
   expect(last[1]).toBeCloseTo(held - 500, 0);
   expect(run().every((value) => Math.abs(value) < 1e-3)).toBe(true);
 
-  order({ hold: false, volumes: [0, 1, 1, 1] });
+  // 3倍の速さで回しながら離すと、回り続けてから、元の速さへ戻る
+  for (let i = 0; i < 40; i++) {
+    order({ push: 30 });
+    deck.process(undefined, [[new Float32Array(10)]]);
+  }
+  const [, thrown] = last;
+  order({ hold: false });
+  run();
+  expect(last[1] - thrown).toBeGreaterThan(1024 + 300);
+  expect(last[2]).toBe(1);
+
+  order({ volumes: [0, 1, 1, 1] });
   run();
   expect(Math.max(...run())).toBeLessThan(1e-3);
 });

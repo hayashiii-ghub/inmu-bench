@@ -29,8 +29,8 @@ export interface Order {
 /** 音の時計の時刻、そのときの場所と速さ、部品ごとの音の大きさ */
 export type Report = [time: number, at: number, speed: number, levels: number[]];
 
-/** 速さが変わるときの、レコードの重さ（秒）。止めるとゆっくり止まり、手を離すと元の速さへ戻る */
-const WEIGHT = 0.15;
+/** 手を離れたレコードの速さが、1秒でどれだけ変わるか。止めるとゆっくり止まり、勢いよく回して離すと、しばらく回ってから元の速さへ戻る */
+const DRAG = 4;
 /** 手に付いてくるまでの時間（秒） */
 const GRIP = 0.03;
 /** 飛び移るときに、前の音と重ねる長さ（秒）。重ねないとプツッと鳴る */
@@ -90,12 +90,13 @@ export class Deck extends AudioWorkletProcessor {
   }
 
   private turn() {
-    const held = this.hand !== null;
-    const want = held
-      ? Math.max(-8, Math.min(8, (this.hand! - this.at) / (GRIP * sampleRate)))
-      : this.speed;
-    this.now += (want - this.now) / ((held ? GRIP / 10 : WEIGHT) * sampleRate);
-    if (!held && Math.abs(want - this.now) < 1e-4) this.now = want;
+    if (this.hand === null) {
+      const most = DRAG / sampleRate;
+      this.now += Math.max(-most, Math.min(most, this.speed - this.now));
+    } else {
+      const want = Math.max(-8, Math.min(8, (this.hand - this.at) / (GRIP * sampleRate)));
+      this.now += (want - this.now) / ((GRIP / 10) * sampleRate);
+    }
     const [from, to] = this.loop ?? [0, this.disc.end];
     const next = this.at + this.now;
     // 頭へ戻るのは、終わりを越えたとき。逆回しでは、頭を越えたときに終わりへ回る
@@ -107,7 +108,7 @@ export class Deck extends AudioWorkletProcessor {
           : 0;
     if (lap) {
       this.move(next + lap * (to - from));
-      if (held) this.hand! += lap * (to - from);
+      if (this.hand !== null) this.hand += lap * (to - from);
     } else this.at = next;
   }
 
