@@ -84,4 +84,7 @@ for i, w in WHO do
 end
 for _, p in soft do p:Destroy() end for _, r in kit do r.part:Destroy() end
 assert(#home:GetChildren() == 5, "5人のほかに部品が残っている")
+local parts, places = {}, {}
+for i, me in gather(home, 5) do fit(me, roofBones(0, i), CFrame.identity, parts, places) end
+move(parts, places)
 return #home:GetDescendants() .. " 個"

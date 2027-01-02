@@ -23,6 +23,8 @@ for i = 1, 5 do
 	task.wait()
 end
 
+for _, p in home:GetChildren() do p.CastShadow = false end   -- 手すりの影は、あっても見た目がほとんど変わらない
+
 -- 街
 home = folder("Town")
 local prism = new()
