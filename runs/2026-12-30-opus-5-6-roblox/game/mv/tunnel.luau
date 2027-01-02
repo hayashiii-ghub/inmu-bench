@@ -1,0 +1,11 @@
+-- コンクリートの長い廊下。歩く人は原点で +z を向く。奥は -z
+set "tunnel"
+slab(-2.6, -.2, -40, 2.6, 0, 9, M.Concrete, "57584f", { Reflectance = .05 }) slab(-2.9, 0, -40, -2.1, 3.3, 9, M.Concrete, "6f7269") slab(2.1, 0, -40, 2.9, 3.3, 9, M.Concrete, "6f7269") slab(-2.6, 3.3, -40, 2.6, 3.5, 9, M.Concrete, "4c4f49") slab(-2.6, 0, -40.2, 2.6, 3.3, -40, M.SmoothPlastic, "0c0e0d")
+for k = -26, 5 do for _, g in { -1, 1 } do slab(g * 2.10 - .012, 0, k * 1.5 - .02, g * 2.10 + .012, 3.3, k * 1.5 + .02, M.Concrete, "4c4e48", FLAT) if k % 2 == 0 then for _, y in { .7, 2.2 } do pole(V(g * 2.09, y, k * 1.5 + .7), V(g * 2.115, y, k * 1.5 + .7), .03, M.Concrete, "3c3e39", FLAT) end end end slab(-2.1, 3.27, k * 1.5 - .03, 2.1, 3.31, k * 1.5 + .03, M.Concrete, "3d3f3b", FLAT) end
+for _, q in { { -1.75, 3.05, .11, "7a7d76" }, { -1.45, 3.12, .06, "5d605a" }, { 1.70, 3.02, .13, "72756e" }, { 1.36, 3.12, .055, "8b5a3c" }, { 1.86, 2.72, .05, "5d605a" } } do pole(V(q[1], q[2], -40), V(q[1], q[2], 9), q[3], M.Metal, q[4]) end for k = -13, 2 do slab(-1.95, 2.95, k * 3 - .02, 1.95, 2.98, k * 3 + .02, M.Metal, "4a4c47", FLAT) end
+for k = -12, 2 do slab(-.09, 3.18, k * 3 - .62, .09, 3.24, k * 3 + .62, M.Neon, "eaf4ee", FLAT) slab(-.16, 3.24, k * 3 - .68, .16, 3.30, k * 3 + .68, M.Metal, "a2a69e", FLAT) if k % 2 == 0 and k > -10 then glow(V(0, 2.95, k * 3), 9, .85, "e6f2ea", { Shadows = k > -3 }) end end
+for k = 0, 2 do local last for n = 0, 40 do local z = 5 - n * .5 local p = V(.62 + k * .09 + .22 * sin(n * .55 + k) + .1 * noise(n * .4, k), .018, z) if last then pole(last, p, .016, M.SmoothPlastic, "17181a", FLAT) end last = p end end   -- 床の線
+-- 足もとのひび。A は左足、B は右足
+for n, x in { crackA = .17, crackB = -.17 } do group(n) for k = 0, 8 do local a, p = k * .7 + (x > 0 and .2 or .5), V(x, .004, .06) for i = 1, 5 do a += rng:NextNumber(-.55, .55) local q = p + V(sin(a), 0, cos(a)) * rng:NextNumber(.06, .13) beam(p, q, .017 - i * .0026, .004, M.SmoothPlastic, "121312", FLAT) if i == 2 then beam(q, q + V(sin(a + .9), 0, cos(a + .9)) * .09, .006, .004, M.SmoothPlastic, "121312", FLAT) end p = q end end close() end
+group "smoke" for k = 1, 16 do puff(V(), rng:NextNumber(.9, 1.6), vary("a9b8bc", .03), .5) end close()
+return finish()

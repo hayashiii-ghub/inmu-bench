@@ -66,6 +66,27 @@ AI に踊りの動画を1本見せて、映像と曲を全部コードで作り�
 | `runs/<回>/record.json` | 時間、使用量、気づいたこと |
 | `site/` | 結果を見比べるサイト |
 
+## Roblox 版を自分で組む
+
+同じ MV を、Roblox の中を歩いて遊べるゲームにしたコードが [`runs/2026-12-30-opus-5-6-roblox/game/`](runs/2026-12-30-opus-5-6-roblox/game/) にある。Claude Opus 5.6 が書いた物で、踊りとカメラの動きは 2026-12-22 の回のコードから数字で取り出す。
+
+1. [Roblox Studio](https://create.roblox.com/) と [Node.js](https://nodejs.org/) 24 を入れ、このリポジトリを手元に落とす。
+2. Studio で新しい Baseplate を開き、File の「Publish」で自分のアカウントに保存する。一般公開の設定をするまでは、自分しか入れない。
+3. Studio の Assistant で「…」→「Manage MCP Servers」を開き、「Enable Studio as MCP server」を入れる。
+4. 次の命令を動かす。形と絵を約250個、自分のアカウントに上げながら組むので、初回は10分ほどかかる見込み。終わったら、Studio の「プレイ」で遊べる。
+   ```
+   node runs/2026-12-30-opus-5-6-roblox/game/build.mjs
+   ```
+
+曲だけは、自分で上げる。次の命令でできる `song.mp3` を Studio の Asset Manager から上げ、その番号（Asset ID）を付けて `build.mjs song=<番号>` で組み直すと鳴る。
+
+```
+node runs/2026-12-30-opus-5-6-roblox/game/song.mjs
+ffmpeg -i song.wav -b:a 320k song.mp3
+```
+
+Mac で作った。Windows では試していない。
+
 ## 利用条件
 
 - 原曲：YAJU-MC「INMU KING」。[MV](https://www.youtube.com/watch?v=RkcI7ase0H0) と [曲](https://commons.nicovideo.jp/works/nc499430) は、作者のやじゅまんさんが非商用での利用を許可している。お題の動画と、それを再現した踊り・絵・曲を使うときは、その条件に従う。

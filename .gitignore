@@ -1,3 +1,6 @@
 .DS_Store
 # 元の動画、中間ファイル、会話の記録。重く、個人情報も入るので Git に入れない
 .archives/
+# Roblox 版の曲。song.mjs で作る
+song.wav
+song.mp3
