@@ -172,7 +172,7 @@ const head = (
     <meta property="og:url" content="${SITE}${path}" />
     <meta property="og:title" content="${title}" />
     <meta property="og:description" content="${escape(lead)}" />
-    <meta property="og:image" content="${SITE}og.jpg" />
+    <meta property="og:image" content="${SITE}og-2.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="左が元の動画、右が AI の書いたコードの画面" />

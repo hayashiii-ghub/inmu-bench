@@ -85,7 +85,7 @@ test("動画と完成品を書き換えずに配り、ほかの物は配らな�
     .filter((entry) => entry.isFile())
     .map((entry) => resolve(entry.parentPath, entry.name).slice(output.length + 1))
     .filter((path) => !files().has(path) && !path.startsWith("assets/"));
-  expect(extra.sort()).toEqual(["favicon.svg", "index.html", "og.jpg", "play/index.html"]);
+  expect(extra.sort()).toEqual(["favicon.svg", "index.html", "og-2.jpg", "play/index.html"]);
 });
 
 test("4つの部品に分けた曲を足すと、完成品の曲と同じになる", async () => {
