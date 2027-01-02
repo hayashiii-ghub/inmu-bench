@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expect, test, vi } from "vite-plus/test";
 import type { Order, Report } from "../src/deck.ts";
 import type { Hair, Job } from "../src/load.ts";
-import { cells, files, page, PLAY, play, runs } from "../src/page.ts";
+import { cells, files, page, PLAY, play, ranked, runs } from "../src/page.ts";
 import { shave, split } from "../src/split.ts";
 import { keepInHall, keepOnRoof, type Spot } from "../src/walk.ts";
 
@@ -13,7 +13,19 @@ const readme = readFileSync(resolve(root, "README.md"), "utf8");
 
 test("README の結果の表が、記録と同じ数字になっている", () => {
   const rows = readme.split("\n").filter((line) => line.startsWith("| [20"));
-  expect(rows).toEqual(runs().map((run) => `| ${cells(run).join(" | ")} |`));
+  expect(rows).toEqual(ranked().map((run) => `| ${cells(run).join(" | ")} |`));
+});
+
+test("番外は、見比べる画面の最後に出て、最初の画面には出ない", () => {
+  const [id, ...others] = runs()
+    .filter(({ status }) => status === "番外")
+    .map((run) => run.id);
+  expect(others).toEqual([]);
+  const html = page();
+  const tabs = [...html.match(/<nav id="tabs".*?<\/nav>/)![0].matchAll(/href="#([^"]+)"/g)];
+  expect(tabs.at(-1)![1]).toBe(id);
+  expect(html).toContain(`--still:url(/runs/${ranked().at(-1)!.id}/compare.jpg)`);
+  expect(html).toContain(`<div data-run="${id}" hidden>`);
 });
 
 test("お題の文が、README・ページ・prompt.txt で同じ", () => {
@@ -52,7 +64,6 @@ test("ページに出る字が、どれも書体に入っている", () => {
   expect(missing(page() + play() + said, "letters.txt")).toBe("");
 
   const painted = (page() + play()).match(/(?<=class="paint">).*?(?=<\/)/g)!.join("");
-  expect(painted).toContain("この動画");
   expect(missing(painted, "paint.txt")).toBe("");
 });
 

@@ -30,7 +30,7 @@ const task = () => JSON.parse(read(`tasks/${TASK}/task.json`)) as Task;
 export interface Run {
   id: string;
   name: string;
-  /** 参考記録など。remark は、今のルールとの違い。どちらも表の下に出る */
+  /** 参考記録など。remark は、今のルールとの違い。サイトの説明に出る */
   status?: string;
   remark?: string;
   /** 作った範囲。お題の動画の何秒から何秒までか */
@@ -43,17 +43,23 @@ export interface Run {
   fps?: Record<string, Record<string, number>>;
 }
 
+/** お題のルールの外で作った物の status。見比べる画面には出すが、結果の表には並べない */
+const EXTRA = "番外";
+
 export const runs = (): Run[] =>
   readdirSync(resolve(ROOT, "runs"))
     .filter((id) => existsSync(resolve(ROOT, "runs", id, "record.json")))
     .sort()
     .map((id) => ({ id, ...(JSON.parse(read(`runs/${id}/record.json`)) as Omit<Run, "id">) }));
 
+/** 結果の表に並べる回 */
+export const ranked = (): Run[] => runs().filter(({ status }) => status !== EXTRA);
+
 const title = ({ name, effort }: Run) => (effort ? `${name}・${effort}` : name);
 const count = (value: number, unit: string) =>
   value < 1e4 ? `${value.toLocaleString("ja-JP")}${unit}` : `${Math.round(value / 1e4)}万${unit}`;
 
-/** README の結果の表の1行。サイトの表は、ここから回とコマ数を抜く */
+/** README の結果の表の1行。サイトの説明の数字も、ここから取る */
 export const cells = (run: Run): string[] => {
   const { hours, tokens, toolCalls } = run;
   const fps = Object.values(run.fps?.["1280x720"] ?? {});
@@ -98,53 +104,69 @@ const html = (markdown: string) =>
 const escape = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 
-const results = (): string => {
-  const all = runs();
-  const titles = ["モデル", "作業時間", "出力", "道具を使った回数"];
-  const rows = all.map((run) => {
-    const [, name, ...numbers] = cells(run).slice(0, 5);
-    return `<tr>
-                <th scope="row">${name}<small>${run.id.slice(0, 10)}<a href="${REPOSITORY}/tree/main/runs/${run.id}">コードを見る</a></small></th>
-                ${numbers.map((number, i) => `<td data-title="${titles[i + 1]}">${number}</td>`).join("")}
-              </tr>`;
-  });
-  const remarks = all
-    .filter(({ status, remark }) => status || remark)
-    .map((run) => {
-      const whose = all.length > 1 ? `${title(run)}：` : "";
-      const status = run.status ? `${run.status}。` : "";
-      return `<p>${whose}${status}${run.remark ?? ""} <a href="${REPOSITORY}#結果">くわしい違い</a></p>`;
-    });
-  return `<table>
-            <thead><tr>${titles.map((name) => `<th scope="col">${name}</th>`).join("")}</tr></thead>
-            <tbody>
-              ${rows.join("\n              ")}
-            </tbody>
-          </table>
-          ${remarks.join("\n          ")}`;
+const words = new Intl.Segmenter("ja", { granularity: "word" });
+/** 字の並びに、行を折ってよい所（言葉の頭）を入れる。CSS の word-break: auto-phrase は iPhone の Safari に無い */
+const phrase = (markup: string) =>
+  markup.replace(/(?<=>|^)[^<>]+/g, (text) =>
+    Array.from(words.segment(text), ({ segment }) => segment)
+      .map((word, i, all) =>
+        /^[^ぁ-んー、。」）・\s]/.test(word) &&
+        /^(?![おご]$).*[ぁ-ん、。）」]$/.test(all[i - 1] ?? "")
+          ? `<wbr />${word}`
+          : word,
+      )
+      .join(""),
+  );
+
+/** いま映している回の説明。主役を1つ（AI の名前か絵）と、その右の静かな説明。画面の版を替えると、これも替わる */
+const about = (run: Run): string => {
+  const [, , time] = cells(run);
+  const code = (path: string) => `<a href="${REPOSITORY}/tree/main/${path}">コードを見る</a>`;
+  const more = (section: string) => `<a href="${REPOSITORY}#${section}">ルールとの違いを読む</a>`;
+  return run.status === EXTRA
+    ? `<img src="/src/roblox.jpg" width="1280" height="720" loading="lazy" alt="Roblox の中に作った MV の4つの場面。渋谷の交差点、大聖堂、王の間、暗い広間" />
+          <div class="note">
+            <h2>同じ踊りを、Roblox の中にも作った</h2>
+            <p>4分3秒の MV も全部。人も建物もカメラも、Claude Opus 5.6 の書いたコードで動く。</p>
+            <p>お題のルールの外で作った番外。ゲームは、まだ公開していない。</p>
+            <p>${code(`runs/${run.id}/game`)}${more("番外roblox")}</p>
+          </div>`
+    : `<h2 class="maker"><span>コードを書いた AI</span>${run.name.replace(" ", "<br />")}</h2>
+          <div class="note">
+            <p>${run.range[1] - run.range[0]}秒の映像を作るのに、AI が動いていた時間は、<b>${time}</b>。</p>
+            <p>${run.status ? `${run.status}。` : ""}${run.remark ?? ""}</p>
+            <p>${code(`runs/${run.id}`)}${run.status ? more("結果") : ""}</p>
+          </div>`;
 };
 
 const challenge = (): string => {
   const prompt = read(`tasks/${TASK}/prompt.txt`).trim();
   const video = `tasks/${TASK}/${TASK}.mp4`;
   const size = Math.round(statSync(resolve(ROOT, video)).size / 1e6);
-  return `<blockquote class="paint">${prompt.replace(/、|など|完璧に/g, "$&<wbr>")}</blockquote>
-        <ol>
-          <li>お題の動画を保存して、空のフォルダに入れる。<br /><a class="button main" href="/${video}" download>動画を保存（${size}MB）</a></li>
-          <li>そのフォルダで AI エージェントを開き、ルールのとおりに設定してから、動画と上の文だけを渡す。<br /><button type="button" id="copy" data-text="${escape(prompt)}">文をコピー</button></li>
+  const rules = html(section("ルール"));
+  return `<ol>
+          <li>お題の動画を保存して、空のフォルダに入れる。<br /><a class="button" href="/${video}" download>動画を保存（${size}MB）</a></li>
+          <li>そのフォルダで AI エージェントを開き、ルールのとおりに設定してから、動画と次の文だけを渡す。
+            <blockquote>${prompt}</blockquote>
+            <button type="button" id="copy" data-text="${escape(prompt)}">文をコピー</button>
+            <h4>ルール</h4>
+            ${rules}</li>
           <li>返事が終わったら、できた物を元の動画と見比べる。</li>
-        </ol>
-        <div>
-          <h3>ルール</h3>
-          ${html(section("ルール"))}
-        </div>`;
+        </ol>`;
 };
 
-const head = (title: string, lead: string, path: string, files: string) => `<meta charset="utf-8" />
+const head = (
+  title: string,
+  lead: string,
+  path: string,
+  color: string,
+  files: string,
+  ...fonts: string[]
+) => `<meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${title}</title>
     <meta name="description" content="${escape(lead)}" />
-    <meta name="theme-color" content="#0a2055" />
+    <meta name="theme-color" content="${color}" />
     <link rel="canonical" href="${SITE}${path}" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="${SITE}${path}" />
@@ -156,8 +178,8 @@ const head = (title: string, lead: string, path: string, files: string) => `<met
     <meta property="og:image:alt" content="左が元の動画、右が AI の書いたコードの画面" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    ${["paint", "gothic", "mincho"].map((name) => `<link rel="preload" href="/src/${name}.woff2" as="font" type="font/woff2" crossorigin />`).join("\n    ")}
-    <link rel="stylesheet" href="/src/style.css" />
+    ${["gothic", "mincho", ...fonts].map((name) => `<link rel="preload" href="/src/${name}.woff2" as="font" type="font/woff2" crossorigin />`).join("\n    ")}
+    <link rel="stylesheet" href="/src/base.css" />
     ${files}`;
 
 /** 再生位置のつまみ */
@@ -171,94 +193,96 @@ const names = ({ scenes }: Task) =>
   `<div class="scenes">${scenes.map(([time, name]) => `<button type="button" data-time="${time}" style="--time:${time}">${name}</button>`).join("")}</div>`;
 
 export const page = (): string => {
-  const { credit, length, bpm, beat } = task();
+  const { length, bpm, beat } = task();
   const lead = read("README.md").split("\n\n")[1] ?? "";
-  // 新しい回から並べ、先頭を最初に映す。参考記録は後ろへ回す
+  // 新しい回から並べ、先頭を最初に映す。参考記録は後ろへ、番外はいちばん後ろへ回す
+  const order = ({ status }: Run) => (status === EXTRA ? 2 : status ? 1 : 0);
+  const published = files();
   const shown = runs()
-    .filter(({ id }) => files().has(`runs/${id}/web.mp4`))
+    .filter(({ id }) => published.has(`runs/${id}/web.mp4`))
     .reverse()
-    .sort((a, b) => Number(!!a.status) - Number(!!b.status));
-  const options = shown.map((run) => {
-    const option = `<option value="${run.id}">${title(run)}</option>`;
-    return run.status ? `<optgroup label="${run.status}">${option}</optgroup>` : option;
-  });
+    .sort((a, b) => order(a) - order(b));
   const [first] = shown;
   if (!first) throw new Error("web.mp4 のある回が runs/ にありません");
-  const data = shown.map(({ id, range }) => ({ id, range }));
+  const data = shown.map(({ id, range, status }) => ({
+    id,
+    range,
+    word: status === EXTRA ? "Roblox" : "AI が書いたコード",
+  }));
+  const tabs = shown.map(
+    ({ id, status }) =>
+      `<a href="#${id}"${status === EXTRA ? ` class="extra"` : ""}>${status === EXTRA ? "Roblox 版" : "ブラウザ版"}</a>`,
+  );
 
   return `<!doctype html>
 <html lang="ja">
   <head>
-    ${head(NAME, lead, "", `<script type="module" src="/src/client.ts"></script>`)}
+    ${head(
+      NAME,
+      lead,
+      "",
+      "#0a2055",
+      `<link rel="stylesheet" href="/src/style.css" />
+    <script type="module" src="/src/client.ts"></script>`,
+      "card",
+    )}
   </head>
   <body>
-    <header>
-      <h1 class="paint">${NAME}</h1>
-      <p>${lead.slice(0, lead.indexOf("。") + 1).replace("、", "、<br />")}</p>
-      <a href="${REPOSITORY}">GitHub</a>
-    </header>
     <main>
-      <section id="compare" aria-label="見比べる" data-original="/tasks/${TASK}/web.mp4" style="--length:${length};--bpm:${bpm};--beat:${beat};--from:${first.range[0]};--to:${first.range[1]};--still:url(/runs/${first.id}/compare.jpg)">
-        <div class="pair">
-          <figure>
-            <figcaption>
-              <h2>元の動画</h2>
-              <small>${credit}</small>
-              <button type="button" class="sound" aria-pressed="false">音を出す</button>
-            </figcaption>
+      <section id="compare" class="opening" aria-label="見比べる" data-original="/tasks/${TASK}/web.mp4" style="--length:${length};--bpm:${bpm};--beat:${beat};--from:${first.range[0]};--to:${first.range[1]};--still:url(/runs/${first.id}/compare.jpg)">
+        <div class="show">
+          <div class="pair">
             <div class="screen"><video muted playsinline preload="metadata"></video></div>
-          </figure>
-          <figure>
-            <figcaption>
-              <h2>全部コード</h2>
-              ${
-                shown.length > 1
-                  ? `<select id="run" aria-label="見比べる回">${options.join("")}</select>`
-                  : `<b>${title(first)}</b>`
-              }
-              <button type="button" class="sound" aria-pressed="false">音を出す</button>
-            </figcaption>
             <div class="screen"><video muted playsinline preload="metadata"></video><p id="missing" hidden>この場面は作っていない</p></div>
-          </figure>
-        </div>
-        ${rail(task(), first.range[0])}
-        <div class="wall">
+            <div class="card" aria-hidden="true"><span>INMU</span><span>BENCH</span></div>
+            <div class="line"><p>元の動画</p><p id="word">${data[0]!.word}</p></div>
+            <input id="wipe" type="range" min="0" max="100" step="0.1" value="50" aria-label="元の動画を見せる幅" />
+          </div>
+          <div class="seek">${rail(task(), first.range[0])}<span id="clock" aria-hidden="true"></span></div>
           ${names(task())}
+        </div>
+        <div class="side">
+          <h1>${NAME}</h1>
+          <p class="lead">${phrase(lead.slice(0, lead.indexOf("。") + 1))}</p>
           <div class="controls">
-            <button type="button" id="play" class="main">再生</button>
             <p id="source" role="status"></p>
             <span id="now"></span>
+            <button type="button" id="play" class="main">再生</button>
+            <button type="button" class="sound" aria-pressed="false">元の音を聞く</button>
+            <button type="button" class="sound" aria-pressed="false">作り直した音を聞く</button>
           </div>
+          <nav id="tabs" aria-label="見比べる版"><span>右の画面</span>${tabs.join("")}</nav>
         </div>
       </section>
 
-      <div class="doors">
-        <a href="${FILM}">
-          <img src="/src/video.jpg" width="1280" height="720" loading="lazy" alt="" />
-          <h2>動画で見る</h2>
-          <p>作り方と、<wbr />ベンチマークにした理由。<wbr />YouTube&nbsp;で8分。</p>
-        </a>
-        <a id="enter" href="/play/">
-          <img src="/src/play.jpg" width="1280" height="720" loading="lazy" alt="" />
-          <h2>中に入って遊ぶ</h2>
-          <p>踊る5人のあいだを歩いて、<wbr />曲を DJ できる。<wbr />パソコン用。</p>
-        </a>
-      </div>
-
-      <section id="結果">
-        <h2>結果</h2>
-        <div>
-          ${results()}
-        </div>
+      <section id="about" aria-live="polite">
+        ${shown.map((run) => `<div data-run="${run.id}"${run === first ? "" : " hidden"}>${phrase(about(run))}</div>`).join("")}
       </section>
 
-      <section id="試す">
-        <h2>自分の AI で試す</h2>
-        ${challenge()}
+      <section id="next" aria-label="次にできること">
+        <a href="${FILM}" tabindex="-1" aria-hidden="true"><img src="/src/video.jpg" width="1280" height="720" loading="lazy" alt="" /></a>
+        <ul>
+          <li><a class="door" href="${FILM}">
+            <h2>動画で見る</h2>
+            <p>${phrase("作り方と、ベンチマークにした理由。YouTube&nbsp;で8分。")}</p>
+          </a></li>
+          <li><a class="door" id="enter" href="/play/">
+            <h3>中に入って遊ぶ（パソコン用）</h3>
+            <p>${phrase("ブラウザで再現した屋上を歩いて、曲を DJ できる。")}</p>
+          </a></li>
+          <li><details>
+            <summary class="door">
+              <h3>自分の AI で試す</h3>
+              <p>お題の動画と文、ルールを見る。</p>
+            </summary>
+            ${phrase(challenge())}
+          </details></li>
+        </ul>
       </section>
     </main>
     <footer>
-      ${html(section("利用条件").replace(/[^。]*three\.js[^。]*。/, ""))}
+      <p><a href="${REPOSITORY}">GitHub</a></p>
+      ${phrase(html(section("利用条件").replace(/[^。]*three\.js[^。]*。/, "")))}
     </footer>
     <script type="application/json" id="runs">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script>
   </body>
@@ -289,8 +313,10 @@ export const play = (): string => {
       `中に入って遊ぶ - ${NAME}`,
       lead,
       "play/",
+      "#0a2055",
       `<link rel="stylesheet" href="/src/play.css" />
     <script type="module" src="/src/play.ts"></script>`,
+      "paint",
     )}
   </head>
   <body>
