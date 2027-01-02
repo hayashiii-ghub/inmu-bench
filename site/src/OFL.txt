@@ -8,6 +8,9 @@ Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Sour
 mincho.woff2 (Noto Serif JP)
 (c) 2017-2024 Adobe (http://www.adobe.com/).
 
+card.woff2 (Bodoni Moda)
+Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)
+
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 http://scripts.sil.org/OFL

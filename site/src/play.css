@@ -1,4 +1,4 @@
-/* 遊ぶページ。上が完成品の中、下が曲を回す卓。色・書体・つまみの列は style.css と同じ */
+/* 遊ぶページ。上が完成品の中、下が曲を回す卓。色・書体・つまみの列は base.css */
 :root {
   --post: 44px;
   --band: 24px;
@@ -136,7 +136,7 @@ kbd {
   background: #fff;
 }
 
-/* レコード。上の半分だけを見せる。白い線は針で、サイトの真ん中の線の続き */
+/* レコード。上の半分だけを見せる。白い線は針で、元の動画とコードを分ける線 */
 .slot {
   position: relative;
   width: 330px;
@@ -252,7 +252,17 @@ kbd {
   }
 }
 
-/* 使い方。左が歩く、右が回す。真ん中の線は、サイトの線と同じ */
+@media (max-width: 860px) and (orientation: portrait) {
+  :root {
+    --divider: none;
+    --gap: 2px;
+  }
+  .scenes {
+    margin-inline: calc(var(--edge) * -1);
+  }
+}
+
+/* 使い方。左が歩く、右が回す。真ん中の線は、説明の動画と同じ */
 dialog {
   width: min(960px, 100vw - 32px);
   max-height: calc(100svh - 32px);

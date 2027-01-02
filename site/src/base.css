@@ -1,0 +1,251 @@
+/* トップページ（style.css）と、遊ぶページ（play.css）の両方で使う物。ここの色は遊ぶページの色で、トップページは style.css で塗り替える */
+@font-face {
+  /* 遊ぶページの、ロゴと盤の字だけに使う。WDXL Lubrifont JP N から、paint.txt の字だけを取り出した物 */
+  font-family: Paint;
+  src: url("./paint.woff2") format("woff2");
+  font-display: swap;
+}
+/* 次の2つは、Noto Sans JP と Noto Serif JP から、letters.txt の字だけを取り出した物（fonts.py） */
+@font-face {
+  font-family: Gothic;
+  src: url("./gothic.woff2") format("woff2");
+  font-weight: 500 700;
+  font-display: swap;
+}
+@font-face {
+  /* 見出しと大きい数字 */
+  font-family: Mincho;
+  src: url("./mincho.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+
+:root {
+  --deep: #0a2055;
+  --dark: #061233;
+  --suit: #133b94;
+  --sub: #bccbee;
+  --rule: #5b78c4;
+  --differ: #ff9db0;
+  --mincho: Mincho, "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --edge: clamp(16px, 4vw, 56px);
+  /* 動画では、横1920の画面で6px */
+  --line: max(4px, 0.3125vw);
+  --divider: linear-gradient(#fff 0 0) 50% / var(--line) 100% no-repeat;
+  --post: 68px;
+  --band: 40px;
+  --gap: 3px;
+  --skip: 1;
+  --grip: 16px;
+  color-scheme: dark;
+  /* iPhone の Safari は、画面の上端もこの色で塗る */
+  background: var(--deep);
+  color: #fff;
+  font:
+    500 16px/1.9 Gothic,
+    "Hiragino Sans",
+    "Noto Sans JP",
+    Meiryo,
+    sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p,
+blockquote {
+  margin: 0;
+}
+h2,
+h3 {
+  font: 900 34px/1.3 var(--mincho);
+  white-space: nowrap;
+}
+[hidden] {
+  display: none !important;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.25em;
+}
+:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.paint {
+  font-family: Paint, sans-serif;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+/* 押せる物。いま押してほしい1つ（.main）と、選んである物は、白い地に紺の字。ほかは枠だけ */
+button,
+.button {
+  display: inline-block;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 2px solid var(--rule);
+  border-radius: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 40px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  /* スマホで長く押したときに、字が選ばれないようにする */
+  -webkit-user-select: none;
+  user-select: none;
+}
+.main,
+#desk #play,
+[aria-pressed="true"]:not(.sound) {
+  border-color: #fff;
+  background: #fff;
+  color: var(--deep);
+}
+@media (hover: hover) {
+  button:hover,
+  .button:hover {
+    border-color: var(--sub);
+  }
+  .main:hover,
+  #desk #play:hover,
+  [aria-pressed="true"]:not(.sound):hover {
+    border-color: var(--sub);
+    background: var(--sub);
+  }
+}
+
+/* 再生位置のつまみ。曲の1拍が1マスで（スマホでは2拍）、再生した所までを白く埋める。細い線が場面の変わり目、斜線がこの回の作っていない所 */
+.rail {
+  position: relative;
+  container-type: inline-size;
+  height: var(--post);
+  overflow-x: clip;
+  background:
+    repeating-linear-gradient(135deg, var(--dark) 0 8px, var(--rule) 0 10px) 50% / 100% var(--band)
+      no-repeat,
+    var(--dark);
+}
+.bars {
+  --step: calc(100cqw * 60 / var(--bpm) / var(--length) * var(--skip));
+  --first: calc(100cqw * var(--beat) / var(--length));
+  --start: calc(var(--from) / var(--length) * 100%);
+  --edges: linear-gradient(90deg, #0000 var(--gap), var(--rule) 0);
+  position: absolute;
+  inset: calc((var(--post) - var(--band)) / 2) 0;
+  background:
+    var(--edges) var(--first) 0 / var(--step) 2px repeat-x,
+    var(--edges) var(--first) 100% / var(--step) 2px repeat-x,
+    linear-gradient(
+        90deg,
+        #0000 var(--gap),
+        var(--rule) 0 calc(var(--gap) + 2px),
+        #0000 0 calc(100% - 2px),
+        var(--rule) 0
+      )
+      var(--first) 0 / var(--step) 100%,
+    var(--dark);
+  clip-path: inset(0 calc(100% - var(--to) / var(--length) * 100%) 0 var(--start));
+}
+.bars.done {
+  background: linear-gradient(90deg, var(--dark) var(--gap), #fff 0) var(--first) 0 / var(--step)
+    100%;
+  clip-path: inset(
+    0 calc(100% - min(var(--at, 0), var(--to)) / var(--length) * 100%) 0 var(--start)
+  );
+}
+.rail i,
+.scenes button {
+  left: calc(var(--time) / var(--length) * 100%);
+}
+.rail i {
+  position: absolute;
+  inset-block: 6px -34px;
+  width: 6px;
+  background: linear-gradient(var(--sub) 0 0) 50% / 2px 100% no-repeat var(--dark);
+}
+#seek {
+  /* 指では16pxをつまめないので、見た目はそのままで、つかめる幅だけを広げる */
+  --thumb:
+    linear-gradient(#fff 0 0) 50% / var(--line) 100% no-repeat,
+    linear-gradient(var(--suit) 0 0) 50% / 16px calc(var(--band) + 8px) no-repeat;
+  position: absolute;
+  inset: 0 calc(var(--grip) / -2);
+  width: calc(100% + var(--grip));
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+#seek::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--grip);
+  height: var(--post);
+  border: 0;
+  border-radius: 0;
+  background: var(--thumb);
+  box-shadow: none;
+}
+#seek::-moz-range-thumb {
+  width: var(--grip);
+  height: var(--post);
+  border: 0;
+  border-radius: 0;
+  background: var(--thumb);
+}
+@media (pointer: coarse) {
+  :root {
+    --grip: 44px;
+  }
+}
+.scenes {
+  position: relative;
+  height: 40px;
+}
+.scenes button {
+  position: absolute;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  color: var(--sub);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 40px;
+}
+.scenes button[aria-current="true"] {
+  background: linear-gradient(#fff 0 0) 50% / 100% 28px no-repeat;
+  color: var(--deep);
+  font-weight: 700;
+}
+
+#play {
+  min-width: 112px;
+}
+
+/* 場面の名前は、変わり目の線に合わせきれないので、横に送る列にする */
+@media (max-width: 1100px) {
+  .rail i {
+    inset-block: 6px;
+    width: 4px;
+  }
+  .scenes {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    padding-inline: calc(var(--edge) - 8px);
+    scrollbar-width: none;
+  }
+  .scenes button {
+    position: static;
+  }
+}
